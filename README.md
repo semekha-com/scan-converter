@@ -1,0 +1,104 @@
+# Scan Converter (СканКонвертер)
+
+**▶ Live demo: https://semekha-com.github.io/scan-converter/**
+
+**Images ⇄ PDF for scanned documents — in your browser, offline, in a single HTML file.**
+
+Split multi-page TIFF and PDF scans into JPEG/PNG pages, process whole folders without creating duplicates, and merge JPEG, PNG, TIFF and PDF files into one PDF that fits a size limit. Nothing is uploaded anywhere: all processing happens locally in the browser.
+
+**⬇ Run offline:** download [`index.html`](index.html) and open it in Chrome or Edge.
+
+The interface is in Ukrainian. [Українською — README.uk.md](README.uk.md)
+
+## Features
+
+**Split into pages**
+- TIFF and PDF → one JPEG or PNG per page
+- **Auto** format: black-and-white pages are saved as 1-bit PNG (≈8× smaller than JPEG, lossless), colour pages and photos as JPEG
+- 150 / 200 / 300 dpi presets
+- File name template with `{назва}` (name), `{N}` (page), `{дата}` (date), `{папка}` (folder)
+
+**Whole folders**
+- Recursively scans a folder tree; folders can be excluded by name
+- **No duplicates:** finished files are skipped, partially converted ones are completed, files changed after conversion are redone
+- TIFF + PDF pairs with the same name (the same scan saved twice) are processed only once
+- Results are written next to the originals (Chrome/Edge); other browsers get a ZIP with the same folder structure
+- **Auto-repeat** every 5–60 minutes while the page is open — new scans are picked up automatically
+- Excel report (`.xlsx`) with "before → after" sizes
+
+**Merge into PDF**
+- PDF, JPEG, PNG, TIFF → one PDF; reorder, rotate and delete pages
+- Three compression modes: lossless merge, chosen quality, or **"no larger than X MB"** with a live size estimate
+- Black-and-white pages are stored as 1-bit images — a two-page scan takes ~70 KB instead of ~600 KB
+- Split the result: every N pages, one page per file, per source file, or into parts of at most X MB
+- Folder → PDF (one PDF per folder or per file); existing PDFs not created by the app are never overwritten
+
+**Image enhancement** (with before/after preview)
+- Deskew (detects text-line angle up to 8°) and crop the background around a document photo
+- Auto levels, brightness, contrast, sharpening, background whitening
+- Greyscale and adaptive black-and-white (handles shadows and uneven lighting)
+
+**Workspace**
+- History of all operations, exportable to Excel
+- Settings are remembered; export/import a settings file to share with colleagues
+- Keyboard shortcuts: `Ctrl+O` open, `Ctrl+Enter` run, `Esc` stop, `Alt+1…6` switch section
+- Works without an internet connection — all libraries and fonts are embedded
+
+## Why are JPEGs larger than the original TIFF?
+
+Scanned documents are usually stored as 1-bit TIFF with CCITT Group 4 (fax) compression, which is extremely efficient for black-and-white text. JPEG always stores greyscale, so sharp letter edges cost a lot. Example — a two-page certificate scan at 200 dpi:
+
+| Format | Page 1 | Page 2 |
+|---|---|---|
+| Original TIFF (G4, 300 dpi) | 99 KB total | |
+| JPEG | 417 KB | 213 KB |
+| **PNG (1-bit)** | **50 KB** | **29 KB** |
+| **PDF (1-bit)** | ~70 KB total | |
+
+Use **PNG** or **Auto** when the destination accepts PNG, or merge into PDF.
+
+## Browser support
+
+| | Chrome / Edge | Firefox / Safari |
+|---|---|---|
+| Split / merge files | ✅ | ✅ |
+| Folders — write results next to originals | ✅ | ZIP with the same structure |
+| Auto-repeat | ✅ | — |
+
+Writing directly into folders uses the File System Access API; the browser asks for permission once.
+
+## Privacy
+
+- Everything runs in your browser. Your files are never uploaded anywhere — there is no server.
+- No usage statistics, analytics, cookies or tracking. Settings and history are kept only in your browser's local storage.
+- All libraries and the font are embedded in `index.html`, so the app makes no network requests while it works. The only exception: very old browsers without `DecompressionStream` (Chrome/Edge before 80, Firefox before 113, Safari before 16.4) cannot unpack the embedded libraries, and the page then downloads that library code from public CDNs (cdnjs.cloudflare.com, cdn.jsdelivr.net). Your files are never sent there either.
+- The online version is the same file served by GitHub Pages; the downloaded copy works the same way from disk.
+
+## Build from source
+
+The app is a single HTML file. `src/scan-converter.html` loads libraries from a CDN when they are not embedded; the build embeds them (gzip + base64) together with the font, so the result works fully offline.
+
+```bash
+npm install
+npm run build      # → index.html (~1.1 MB)
+```
+
+```
+src/scan-converter.html   source
+build.mjs                 build script (embeds libraries, font and their licences)
+index.html                built app — served by GitHub Pages, also the offline download
+```
+
+## Built with
+
+[PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0) · [pdf-lib](https://pdf-lib.js.org/) (MIT) · [UTIF.js](https://github.com/photopea/UTIF.js) (MIT) · [JSZip](https://stuk.github.io/jszip/) (MIT) · [IBM Plex Sans](https://github.com/IBM/plex) (SIL OFL 1.1). See [NOTICE](NOTICE).
+
+## Author
+
+**Oleksandr Semekha** — author and developer. Built with the help of AI (Claude, Anthropic).
+
+Questions and bug reports: https://github.com/semekha-com/scan-converter/issues
+
+## License
+
+[Apache License 2.0](LICENSE) © 2026 Oleksandr Semekha

@@ -1,0 +1,18 @@
+Scan Converter (СканКонвертер)
+Copyright 2026 Oleksandr Semekha
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+It was developed with the help of AI (Claude, Anthropic).
+
+The built file index.html embeds the following third-party components.
+Their full licence texts are included at the end of index.html.
+
+  PDF.js 3.11.174          Apache License 2.0          Copyright Mozilla Foundation
+  pdf-lib 1.17.1           MIT License                 Copyright (c) 2019 Andrew Dillon
+                           (includes pako — MIT/zlib, and tslib — Copyright Microsoft Corporation)
+  UTIF.js 3.1.0            MIT License                 Copyright (c) 2017 Photopea
+  JSZip 3.10.1             MIT License (dual MIT/GPLv3, MIT chosen)
+                           Copyright (c) 2009-2016 Stuart Knightley, David Duponchel,
+                           Franz Buchinger, António Afonso
+                           (includes pako — MIT/zlib)
+  IBM Plex Sans 5.3.1      SIL Open Font License 1.1   Copyright 2019 IBM Corp.
