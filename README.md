@@ -8,7 +8,7 @@ Split multi-page TIFF and PDF scans into JPEG/PNG pages, process whole folders w
 
 **⬇ Run offline:** download [`index.html`](index.html) and open it in Chrome or Edge.
 
-The interface is in Ukrainian. [Українською — README.uk.md](README.uk.md)
+The interface is in English and Ukrainian — switch it in the sidebar or in *Settings*. [Українською — README.uk.md](README.uk.md)
 
 ## Features
 
@@ -16,7 +16,7 @@ The interface is in Ukrainian. [Українською — README.uk.md](README.
 - TIFF and PDF → one JPEG or PNG per page
 - **Auto** format: black-and-white pages are saved as 1-bit PNG (≈8× smaller than JPEG, lossless), colour pages and photos as JPEG
 - 150 / 200 / 300 dpi presets
-- File name template with `{назва}` (name), `{N}` (page), `{дата}` (date), `{папка}` (folder)
+- File name template with `{name}`, `{N}` (page), `{date}`, `{folder}` (the Ukrainian `{назва}`, `{дата}`, `{папка}` work too)
 
 **Whole folders**
 - Recursively scans a folder tree; folders can be excluded by name
@@ -41,6 +41,7 @@ The interface is in Ukrainian. [Українською — README.uk.md](README.
 **Workspace**
 - History of all operations, exportable to Excel
 - Settings are remembered; export/import a settings file to share with colleagues
+- English and Ukrainian interface; the choice is remembered (or open the page with `?lang=en` / `?lang=uk`)
 - Keyboard shortcuts: `Ctrl+O` open, `Ctrl+Enter` run, `Esc` stop, `Alt+1…6` switch section
 - Works without an internet connection — all libraries and fonts are embedded
 
@@ -84,9 +85,29 @@ npm run build      # → index.html (~1.1 MB)
 ```
 
 ```
+
+### Tests
+
+End-to-end tests run the built `index.html` in Chromium, Firefox and WebKit: both languages, splitting, merging, whole folders with direct writing, auto-repeat, and a check that the page makes no external requests.
+
+```bash
+npm install
+npm run build
+npx playwright install chromium firefox webkit
+npm test
+```
+
+Or without installing browsers, in Docker:
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/repo -w /repo mcr.microsoft.com/playwright:v1.66.0-noble bash -c "npm install && npm run build && npm test"
+```
+
+```
 src/scan-converter.html   source
 build.mjs                 build script (embeds libraries, font and their licences)
 index.html                built app — served by GitHub Pages, also the offline download
+tests/e2e/                end-to-end tests (Playwright)
 ```
 
 ## Built with

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3 — 2026-12-15
+- English interface with a language switch (sidebar and Settings); the choice is remembered, `?lang=en` / `?lang=uk` in the URL also works
+- First visit: Ukrainian if the browser language is Ukrainian or settings from an earlier version exist, otherwise English
+- Pages are now named `…_page1.jpg` in both languages (was `…_стор1.jpg`); pages split earlier with `_стор` are still recognised as done, so nothing is converted twice
+- English template tokens `{name}`, `{date}`, `{folder}`; the Ukrainian ones keep working
+- End-to-end tests (`npm test`): Chromium, Firefox, WebKit, both languages, whole-folder writing and auto-repeat
+- Excel reports, history and PDF metadata follow the interface language
+
 ## 1.2 — 2026-12-15
 - Online version on GitHub Pages
 - PNG output and **Auto** format (1-bit PNG for black-and-white pages, JPEG for the rest)
