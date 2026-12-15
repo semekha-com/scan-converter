@@ -1,0 +1,89 @@
+// Builds index.html: a single self-contained file with all libraries and fonts embedded
+// (gzip + base64), so the app works fully offline.
+//   npm install && npm run build
+import { readFileSync, writeFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+
+const M = 'node_modules/';
+const LIBS = {
+  utif: M + 'utif/UTIF.js',
+  jszip: M + 'jszip/dist/jszip.min.js',
+  pdf: M + 'pdfjs-dist/build/pdf.min.js',
+  pdfw: M + 'pdfjs-dist/build/pdf.worker.min.js',
+  pdflib: M + 'pdf-lib/dist/pdf-lib.min.js',
+};
+const FONT = M + '@fontsource/ibm-plex-sans/';
+const RANGES = {
+  cyrillic: 'U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116',
+  latin: 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD',
+};
+const read = (p) => readFileSync(p);
+const text = (p) => readFileSync(p, 'utf8');
+const lic = (p) => text(p).replaceAll('-->', '- ->');
+const ver = (p) => JSON.parse(text(M + p + '/package.json')).version;
+
+let src = text('src/scan-converter.html');
+
+// 1. libraries
+const emb = {};
+for (const [k, p] of Object.entries(LIBS)) emb[k] = gzipSync(read(p), { level: 9 }).toString('base64');
+src = src.replace('<script type="application/json" id="libs">{}</script>',
+  '<script type="application/json" id="libs">' + JSON.stringify(emb) + '</script>');
+
+// 2. font
+let css = '';
+for (const [sub, range] of Object.entries(RANGES))
+  for (const w of [400, 500, 600]) {
+    const b64 = read(`${FONT}files/ibm-plex-sans-${sub}-${w}-normal.woff2`).toString('base64');
+    css += `@font-face{font-family:'IBM Plex Sans';font-style:normal;font-display:swap;font-weight:${w};src:url(data:font/woff2;base64,${b64}) format('woff2');unicode-range:${range}}`;
+  }
+src = src.replace('<style id="fonts"></style>', '<style id="fonts">' + css + '</style>');
+
+// 3. licenses of embedded third-party code
+let jszip = text(M + 'jszip/LICENSE.markdown');
+jszip = jszip.slice(0, jszip.indexOf('GPL version 3')).trim().replaceAll('-->', '- ->');
+const line = '-'.repeat(80);
+const notice = `<!--
+${'='.repeat(80)}
+ЛІЦЕНЗІЇ / LICENSES
+${'='.repeat(80)}
+
+СканКонвертер (scan-converter) © 2026 Oleksandr Semekha — Apache License 2.0.
+
+Цей файл містить вбудовані копії сторонніх бібліотек і шрифту (блоки id="libs"
+та id="fonts"), що поширюються на умовах їхніх ліцензій:
+This file embeds copies of the following third-party components:
+
+  • UTIF.js ${ver('utif')}        — MIT        — © 2017 Photopea
+  • JSZip ${ver('jszip')}        — MIT (chosen from MIT or GPLv3) — © Stuart Knightley et al.
+  • PDF.js ${ver('pdfjs-dist')}     — Apache 2.0 — © Mozilla Foundation
+  • pdf-lib ${ver('pdf-lib')}       — MIT        — © 2019 Andrew Dillon
+  • IBM Plex Sans ${ver('@fontsource/ibm-plex-sans')}  — SIL Open Font License 1.1 — © 2019 IBM Corp.
+    (pdf-lib and JSZip include pako — MIT/zlib; pdf-lib includes tslib — © Microsoft, 0BSD/Apache 2.0)
+
+${line}
+UTIF.js
+${line}
+${lic(M + 'utif/LICENSE')}
+${line}
+JSZip
+${line}
+${jszip}
+
+${line}
+pdf-lib
+${line}
+${lic(M + 'pdf-lib/LICENSE.md')}
+${line}
+IBM Plex Sans — SIL Open Font License 1.1
+${line}
+${lic(FONT + 'LICENSE')}
+${line}
+Apache License 2.0 (scan-converter, PDF.js)
+${line}
+${lic(M + 'pdfjs-dist/LICENSE')}
+-->`;
+src = src.replace('<!-- LICENSES -->', notice);
+
+writeFileSync('index.html', src);
+console.log('index.html:', Math.round(src.length / 1024), 'KB');
