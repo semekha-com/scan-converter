@@ -1,4 +1,4 @@
-# Scan Converter (СканКонвертер)
+# Semekha Scan Converter
 
 **▶ Live demo: https://semekha-com.github.io/scan-converter/**
 

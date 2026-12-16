@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  СканКонвертер — зображення та PDF в обидва боки
-  Версія 1.3 · реліз 15.12.2026
+  Semekha Scan Converter — зображення та PDF в обидва боки
+  Версія 1.4 · реліз 16.12.2026
 
   Copyright 2026 Oleksandr Semekha
   Розроблено за допомогою штучного інтелекту (Claude, Anthropic).
@@ -24,8 +24,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>СканКонвертер</title>
-<meta name="claude:search" content="СканКонвертер — робочий інструмент для сканів у браузері в стилі ERP-програми: меню модулів зліва, панель інструментів і панель параметрів справа. Розбиває TIFF і PDF на JPEG по сторінках (файли або ціла папка з підпапками, без дублів), збирає JPEG, PNG, TIFF і PDF в один PDF з прогнозом розміру, стисненням під задані МБ і розділенням на частини, а також перетворює цілі папки зображень у PDF. Має автовирівнювання перекосу, обрізання фону, яскравість, контраст, відбілення, різкість і чорно-білий режим, історію та збереження налаштувань. Працює без інтернету.">
+<title>Semekha Scan Converter</title>
+<meta name="claude:search" content="Semekha Scan Converter — робочий інструмент для сканів у браузері в стилі ERP-програми: меню модулів зліва, панель інструментів і панель параметрів справа. Розбиває TIFF і PDF на JPEG по сторінках (файли або ціла папка з підпапками, без дублів), збирає JPEG, PNG, TIFF і PDF в один PDF з прогнозом розміру, стисненням під задані МБ і розділенням на частини, а також перетворює цілі папки зображень у PDF. Має автовирівнювання перекосу, обрізання фону, яскравість, контраст, відбілення, різкість і чорно-білий режим, історію та збереження налаштувань. Працює без інтернету.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1720);--side:light-dark(#f5f7fa,#131c26);--ink:light-dark(#16191d,#e6ebf0);--mute:light-dark(#5d6773,#98a4b0);--line:light-dark(#dde2e8,#283442);--acc:#1d5fd8;--accs:light-dark(#e6eefc,#18294a);--card:light-dark(#f5f7fa,#16212c);--ok:light-dark(#1a7f37,#4cc38a);--warn:light-dark(#9a6700,#e3b341);--bad:light-dark(#c62828,#ff7b72)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -85,7 +85,7 @@ th{color:var(--mute);font-weight:600;font-size:13px;background:var(--side);posit
 <aside class="side">
 <div class="brand">
 <svg viewBox="0 0 40 40"><rect x="4" y="8" width="20" height="26" rx="3" fill="#1d5fd8"/><rect x="16" y="4" width="20" height="26" rx="3" fill="#7aa3f0"/><path d="M21 13h10M21 18h10M21 23h6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>
-<span><b>СканКонвертер</b><small>Зображення та PDF — в обидва боки</small></span>
+<span><b>Semekha Scan Converter</b><small>Зображення та PDF — в обидва боки</small></span>
 </div>
 <nav class="nav" id="nav">
 <h4>Розбити на сторінки</h4>
@@ -409,7 +409,7 @@ kbd{font:12px "IBM Plex Sans",system-ui;border:1px solid var(--line);border-bott
 .log b{color:var(--ink)}
 </style>
 <div class="cards">
-<div class="card wide"><div class="rel"><b>СканКонвертер <span id="ver2"></span></b><span class="mute">реліз <span id="rel"></span></span><span class="mute">· зображення та PDF — в обидва боки</span></div>
+<div class="card wide"><div class="rel"><b>Semekha Scan Converter <span id="ver2"></span></b><span class="mute">реліз <span id="rel"></span></span><span class="mute">· зображення та PDF — в обидва боки</span></div>
 <div class="feat">
 <div><h4>Розбити на сторінки</h4><ul><li>TIFF і PDF → JPEG або PNG, кожна сторінка окремо</li><li>Формат «Авто»: ч/б сторінки в PNG (у 8 разів менше), фото в JPEG</li><li>Роздільність 150 / 200 / 300 dpi</li><li>Шаблон назв: {назва}, {N}, {дата}, {папка}</li></ul></div>
 <div><h4>Цілі папки</h4><ul><li>Обхід підпапок, список винятків</li><li>Без дублів: готове пропускається, неповне доробляється, змінене переробляється</li><li>Пари TIFF + PDF з однаковою назвою не дублюються</li><li>Автоповтор кожні 5–60 хв, поки програма відкрита</li><li>Звіт Excel із розмірами «було → стало»</li></ul></div>
@@ -434,7 +434,7 @@ kbd{font:12px "IBM Plex Sans",system-ui;border:1px solid var(--line);border-bott
 <input type="file" id="c-file" accept=".json,application/json" hidden>
 <p class="msg" id="cmsg"></p></div>
 <div class="card"><h3>Про програму</h3>
-<p><b>СканКонвертер <span id="ver"></span></b> — зображення та PDF в обидва боки.</p>
+<p><b>Semekha Scan Converter <span id="ver"></span></b> — зображення та PDF в обидва боки.</p>
 <p>Автор і розробник — <b>Oleksandr Semekha</b>. Створено за допомогою ШІ.</p>
 <p>Питання та помилки:</p><div class="btns"><a href="https://github.com/semekha-com/scan-converter/issues"><button tabindex="-1">GitHub Issues</button></a></div>
 <p class="mute" style="font-size:13px">Усі файли обробляються лише у вашому браузері й нікуди не надсилаються. <span id="netInfo"></span></p>
@@ -466,7 +466,7 @@ kbd{font:12px "IBM Plex Sans",system-ui;border:1px solid var(--line);border-bott
 <script>
 {
 const $=id=>document.getElementById(id);
-const VER='1.3',REL='15.12.2026';
+const VER='1.4',REL='16.12.2026';
 const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 const direct=('showDirectoryPicker' in window)&&window.self===window.top;
 const inClaude=!!(window.claude&&window.claude.use);
@@ -483,7 +483,7 @@ let lang=(()=>{try{
 const T=(uk,en)=>lang==='en'?en:uk;
 /* статичні тексти сторінки: українська → англійська */
 const I18N={
-'СканКонвертер':'Scan Converter','Зображення та PDF — в обидва боки':'Images and PDF — both ways',
+'Зображення та PDF — в обидва боки':'Images and PDF — both ways',
 'Розбити на сторінки':'Split into pages','Файли':'Files','Ціла папка':'Whole folder','Зібрати PDF':'Merge into PDF','Сервіс':'Tools','Історія':'History','Налаштування':'Settings',
 'Автор і розробник':'Author and developer','Питання та помилки':'Questions and bug reports','Мова / Language':'Language / Мова',
 'Формат і назви':'Format and names','Формат':'Format','Авто: ч/б → PNG, решта → JPEG':'Auto: B/W → PNG, the rest → JPEG',
@@ -878,10 +878,10 @@ $('h-clr').onclick=()=>{try{localStorage.removeItem(HK);}catch(e){}hdraw();};
 $('h-csv').onclick=async()=>{
   const h=hload();if(!h.length)return;
   const blob=await xlsx([{name:T('Історія','History'),w:[18,16,110],rows:[[T('Дата','Date'),T('Дія','Action'),T('Деталі','Details')]].concat(h.map(r=>[fmt(r.t),whatL(r.what),r.detail]))}]);
-  save(T('історія_сканконвертер_','scan-converter_history_')+today()+'.xlsx',blob);
+  save(T('історія_semekha-scan-converter_','semekha-scan-converter_history_')+today()+'.xlsx',blob);
 };
 function refreshAll(){example();modeUI();splitUI();drawPreview();$('o-pq').textContent=$('p-q').value;}
-$('c-exp').onclick=async()=>{const ok=await save(T('сканконвертер_налаштування.json','scan-converter_settings.json'),new Blob([JSON.stringify({app:'СканКонвертер',version:VER,settings:getSet()},null,2)],{type:'application/json'}));$('cmsg').textContent=ok?T('Налаштування збережено у файл.','Settings saved to a file.'):'';};
+$('c-exp').onclick=async()=>{const ok=await save(T('semekha-scan-converter_налаштування.json','semekha-scan-converter_settings.json'),new Blob([JSON.stringify({app:'Semekha Scan Converter',version:VER,settings:getSet()},null,2)],{type:'application/json'}));$('cmsg').textContent=ok?T('Налаштування збережено у файл.','Settings saved to a file.'):'';};
 $('c-imp').onclick=()=>$('c-file').click();
 $('c-file').onchange=async()=>{
   const f=$('c-file').files[0];$('c-file').value='';if(!f)return;
@@ -909,7 +909,7 @@ function view(v){
   $('vt').textContent=c.t;$('vd').textContent=c.d;$('vd').hidden=!c.d;
   document.querySelectorAll('#nav [data-view]').forEach(b=>b.setAttribute('aria-current',b.dataset.view===v?'page':'false'));
   if(v==='split-dir'||v==='pdf-dir'){$('convL').textContent=v==='pdf-dir'?T('Створити PDF','Create PDF'):T('Конвертувати','Convert');switchAct(act());}
-  document.title=c.t+' — '+T('СканКонвертер','Scan Converter');
+  document.title=c.t+' — Semekha Scan Converter';
   if(typeof autoInfo==='function')autoInfo();
   saveSet();
 }
@@ -1083,8 +1083,8 @@ async function buildPdf(list,mode,dpi,q,e,title,onProg,stop,enc){
     }
     if(o.rot)page.setRotation(P.degrees(o.rot*90));
   }
-  doc.setTitle(title||T('документ','document'));doc.setCreator(T('СканКонвертер ','Scan Converter ')+VER);doc.setProducer('SkanKonverter '+VER+' (Oleksandr Semekha)');
-  try{doc.getInfoDict().set(P.PDFName.of('SkanKonverter'),P.PDFString.of(VER));}catch(err){}
+  doc.setTitle(title||T('документ','document'));doc.setCreator('Semekha Scan Converter '+VER);doc.setProducer('Semekha Scan Converter '+VER+' (Oleksandr Semekha)');
+  try{doc.getInfoDict().set(P.PDFName.of('SemekhaScanConverter'),P.PDFString.of(VER));}catch(err){}
   return await doc.save({useObjectStreams:false});
 }
 /* PDF за налаштуваннями панелі «Стиснення PDF» */
@@ -1102,7 +1102,7 @@ async function makePdf(list,title,onProg,stop,say){
 }
 async function isOurs(file){
   const n=file.size,a=await file.slice(0,65536).text(),b=n>65536?await file.slice(Math.max(65536,n-65536)).text():'';
-  return (a+b).includes('SkanKonverter');
+  const s=a+b;return s.includes('SemekhaScanConverter')||s.includes('SkanKonverter');
 }
 
 /* ================= ПАПКА (обидві дії) ================= */
@@ -1333,7 +1333,7 @@ $('csv').onclick=async()=>{
     .concat(items.map(i=>[i.rel||'.',i.name,pdf?i.files.map(f=>f.name).join(', '):'',i.pages??'',LABELS[lang][i.state],i.note,KBn(i.inB),KBn(i.outB)]));
   const tIn=items.reduce((a,i)=>a+(i.inB||0),0),tOut=items.reduce((a,i)=>a+(i.outB||0),0),c={};items.forEach(i=>c[i.state]=(c[i.state]||0)+1);
   const sum=[[T('Показник','Metric'),T('Значення','Value')],[T('Папка','Folder'),rootName],[T('Дія','Action'),pdf?T('Папка → PDF','Folder → PDF'):T('Папка → сторінки','Folder → pages')],[T('Дата','Date'),fmt(Date.now())],[T('Усього файлів','Total files'),items.length]]
-    .concat(Object.entries(c).map(([k,v])=>[LABELS[lang][k],v])).concat([[T('Оригінали (оброблені), КБ','Originals (processed), KB'),KBn(tIn)],[T('Результат, КБ','Result, KB'),KBn(tOut)],[T('Програма','App'),T('СканКонвертер ','Scan Converter ')+VER]]);
+    .concat(Object.entries(c).map(([k,v])=>[LABELS[lang][k],v])).concat([[T('Оригінали (оброблені), КБ','Originals (processed), KB'),KBn(tIn)],[T('Результат, КБ','Result, KB'),KBn(tOut)],[T('Програма','App'),'Semekha Scan Converter '+VER]]);
   save(T('звіт_','report_')+rootName+'_'+today()+'.xlsx',await xlsx([{name:T('Файли','Files'),w:[28,44,40,10,24,44,14,14],rows},{name:T('Підсумок','Summary'),w:[30,40],rows:sum}]));
 };
 const path=i=>(i.rel?i.rel+'/':'')+i.name;

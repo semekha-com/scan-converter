@@ -48,7 +48,7 @@ for (const [bn,bt] of [['chromium',chromium],['firefox',firefox],['webkit',webki
   await page.selectOption('#p-split','none');await page.click('#b-pdf summary');await page.check('input[name=pm][value=qual]');await page.waitForTimeout(800);
   const [d2]=await Promise.all([page.waitForEvent('download',{timeout:60000}),page.click('#pmake')]);
   const doc=await PDFDocument.load(readFileSync(await d2.path()));
-  ok(bn+': EN merged PDF',doc.getPageCount()===6&&doc.getCreator().startsWith('Scan Converter'),d2.suggestedFilename()+' · '+doc.getCreator()+' · '+await page.textContent('#pmsg'));
+  ok(bn+': EN merged PDF',doc.getPageCount()===6&&doc.getCreator().startsWith('Semekha Scan Converter'),d2.suggestedFilename()+' · '+doc.getCreator()+' · '+await page.textContent('#pmsg'));
   // enhancement panel
   await page.click('#b-enh summary');await page.click('#e-doc');await page.waitForTimeout(400);
   ok(bn+': EN enhancement summary',/deskew/.test(await page.textContent('#enhSum')),await page.textContent('#enhSum'));

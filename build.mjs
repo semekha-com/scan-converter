@@ -48,7 +48,7 @@ ${'='.repeat(80)}
 ЛІЦЕНЗІЇ / LICENSES
 ${'='.repeat(80)}
 
-СканКонвертер (scan-converter) © 2026 Oleksandr Semekha — Apache License 2.0.
+Semekha Scan Converter (scan-converter) © 2026 Oleksandr Semekha — Apache License 2.0.
 
 Цей файл містить вбудовані копії сторонніх бібліотек і шрифту (блоки id="libs"
 та id="fonts"), що поширюються на умовах їхніх ліцензій:
