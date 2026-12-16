@@ -1084,7 +1084,7 @@ async function buildPdf(list,mode,dpi,q,e,title,onProg,stop,enc){
     if(o.rot)page.setRotation(P.degrees(o.rot*90));
   }
   doc.setTitle(title||T('документ','document'));doc.setCreator('Semekha Scan Converter '+VER);doc.setProducer('Semekha Scan Converter '+VER+' (Oleksandr Semekha)');
-  try{doc.getInfoDict().set(P.PDFName.of('SemekhaScanConverter'),P.PDFString.of(VER));}catch(err){}
+  try{doc.getInfoDict().set(P.PDFName.of('ScanConverter'),P.PDFString.of(VER));}catch(err){}
   return await doc.save({useObjectStreams:false});
 }
 /* PDF за налаштуваннями панелі «Стиснення PDF» */
@@ -1102,7 +1102,7 @@ async function makePdf(list,title,onProg,stop,say){
 }
 async function isOurs(file){
   const n=file.size,a=await file.slice(0,65536).text(),b=n>65536?await file.slice(Math.max(65536,n-65536)).text():'';
-  const s=a+b;return s.includes('SemekhaScanConverter')||s.includes('SkanKonverter');
+  const s=a+b;return s.includes('ScanConverter')||s.includes('SkanKonverter');
 }
 
 /* ================= ПАПКА (обидві дії) ================= */
