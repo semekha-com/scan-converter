@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4 — 2026-12-16
+- Product renamed to **Semekha Scan Converter** (was Scan Converter / СканКонвертер) in both languages: page title, interface, PDF metadata, Excel reports, exported settings and history file names
+- Saved settings and history from earlier versions keep working
+
 ## 1.3 — 2026-12-15
 - English interface with a language switch (sidebar and Settings); the choice is remembered, `?lang=en` / `?lang=uk` in the URL also works
 - First visit: Ukrainian if the browser language is Ukrainian or settings from an earlier version exist, otherwise English
