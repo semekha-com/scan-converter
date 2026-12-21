@@ -1,5 +1,8 @@
-// Builds index.html: a single self-contained file with all libraries and fonts embedded
-// (gzip + base64), so the app works fully offline.
+// Builds two self-contained pages with all libraries and fonts embedded (gzip + base64):
+//   index.html — the converter, works fully offline, the network is forbidden in the page itself;
+//   ai.html    — the AI cabinet, may talk only to the model API and only with the user's own key.
+// Code used by both lives in src/scan-converter.html between /*@shared name*/ and /*@end*/;
+// src/ai.html pulls it in with /*@use name*/.
 //   npm install && npm run build
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -22,13 +25,20 @@ const text = (p) => readFileSync(p, 'utf8');
 const lic = (p) => text(p).replaceAll('-->', '- ->');
 const ver = (p) => JSON.parse(text(M + p + '/package.json')).version;
 
-let src = text('src/scan-converter.html');
+const main = text('src/scan-converter.html');
+const shared = {};
+for (const m of main.matchAll(/\/\*@shared ([\w-]+)\*\/([\s\S]*?)\/\*@end\*\//g)) shared[m[1]] = m[2];
+const pages = {
+  'index.html': main.replace(/\/\*@(shared [\w-]+|end)\*\//g, ''),
+  'ai.html': text('src/ai.html').replace(/\/\*@use ([\w-]+)\*\//g, (_, n) => {
+    if (!(n in shared)) throw new Error('unknown shared block: ' + n);
+    return shared[n];
+  }),
+};
 
 // 1. libraries
 const emb = {};
 for (const [k, p] of Object.entries(LIBS)) emb[k] = gzipSync(read(p), { level: 9 }).toString('base64');
-src = src.replace('<script type="application/json" id="libs">{}</script>',
-  '<script type="application/json" id="libs">' + JSON.stringify(emb) + '</script>');
 
 // 2. font
 let css = '';
@@ -37,7 +47,6 @@ for (const [sub, range] of Object.entries(RANGES))
     const b64 = read(`${FONT}files/ibm-plex-sans-${sub}-${w}-normal.woff2`).toString('base64');
     css += `@font-face{font-family:'IBM Plex Sans';font-style:normal;font-display:swap;font-weight:${w};src:url(data:font/woff2;base64,${b64}) format('woff2');unicode-range:${range}}`;
   }
-src = src.replace('<style id="fonts"></style>', '<style id="fonts">' + css + '</style>');
 
 // 3. licenses of embedded third-party code
 let jszip = text(M + 'jszip/LICENSE.markdown');
@@ -83,7 +92,16 @@ Apache License 2.0 (scan-converter, PDF.js)
 ${line}
 ${lic(M + 'pdfjs-dist/LICENSE')}
 -->`;
-src = src.replace('<!-- LICENSES -->', notice);
-
-writeFileSync('index.html', src);
-console.log('index.html:', Math.round(src.length / 1024), 'KB');
+// 4. write the pages
+const put = (s, slot, value) => {
+  if (!s.includes(slot)) throw new Error('slot not found: ' + slot);
+  return s.replace(slot, () => value);
+};
+for (const [name, page] of Object.entries(pages)) {
+  let out = put(page, '<script type="application/json" id="libs">{}</script>',
+    '<script type="application/json" id="libs">' + JSON.stringify(emb) + '</script>');
+  out = put(out, '<style id="fonts"></style>', '<style id="fonts">' + css + '</style>');
+  out = put(out, '<!-- LICENSES -->', notice);
+  writeFileSync(name, out);
+  console.log(name + ':', Math.round(out.length / 1024), 'KB');
+}

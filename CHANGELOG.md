@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- AI cabinet, a separate trial page `ai.html`: reads document details with the user's own Anthropic key, checks them, names and sorts the files, writes an Excel register. The converter itself is unchanged and still has no network access
+
 ## 1.5 — 2026-12-21
 - Network access is blocked by the page itself (Content-Security-Policy); libraries are only the embedded ones, the CDN fallback for very old browsers is gone
 - Dark theme with readable accents and visible field borders; theme switch (system / light / dark) in Settings

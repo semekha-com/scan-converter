@@ -45,6 +45,15 @@ The interface is in English and Ukrainian — switch it in the sidebar or in *Se
 - Keyboard shortcuts: `Ctrl+O` open, `Ctrl+Enter` run, `Esc` stop, `Alt+1…6` switch section
 - Works without an internet connection — all libraries and fonts are embedded
 
+## AI cabinet (trial)
+
+[`ai.html`](ai.html) is a **separate page**: a model reads the document type, number, date, counterparty, tax code and amounts from scans, and the files are saved under proper names with an Excel register. It is not linked from the converter yet, and accuracy on real documents has not been measured.
+
+- **Your own key.** You connect your own Anthropic API key and pay Anthropic directly. The key stays in the browser tab, or in the browser's storage if you ask for that; there is no server of ours.
+- **What is sent:** reduced images of the first and last page, the list of fields and, if you fill it in, your company name. File names are not sent. The page asks for consent first and may contact `api.anthropic.com` only.
+- **Checks without AI:** check digits of Ukrainian company and personal tax codes, net + VAT = total, real dates, duplicates. Anything doubtful, and the first document of every counterparty, waits for a person.
+- **Spending:** estimate before reading and a daily limit in this browser.
+
 ## Why are JPEGs larger than the original TIFF?
 
 Scanned documents are usually stored as 1-bit TIFF with CCITT Group 4 (fax) compression, which is extremely efficient for black-and-white text. JPEG always stores greyscale, so sharp letter edges cost a lot. Example — a two-page certificate scan at 200 dpi:
@@ -70,6 +79,8 @@ Writing directly into folders uses the File System Access API; the browser asks 
 
 ## Privacy
 
+This is about the converter, `index.html`. The AI cabinet does send page images to the model, see above.
+
 - Everything runs in your browser. Your files are never uploaded anywhere — there is no server.
 - No usage statistics, analytics, cookies or tracking. Settings and history are kept only in your browser's local storage.
 - All libraries and the font are embedded in `index.html`, so the app makes no network requests while it works. Network access is also blocked by the page itself (Content-Security-Policy), so it cannot send or load anything. Browsers too old to unpack the libraries (Firefox before 113, Safari before 16.4) show a request to update.
@@ -77,18 +88,16 @@ Writing directly into folders uses the File System Access API; the browser asks 
 
 ## Build from source
 
-The app is a single HTML file. The build takes `src/scan-converter.html` and embeds the libraries (gzip + base64) and the font, so the result works fully offline. The source file does not work without the build.
+The converter is a single HTML file, and so is the AI cabinet (`src/ai.html`), which reuses code marked `/*@shared …*/` in the converter's source. The build takes `src/scan-converter.html` and embeds the libraries (gzip + base64) and the font, so the result works fully offline. The source file does not work without the build.
 
 ```bash
 npm install
-npm run build      # → index.html (~1.1 MB)
-```
-
+npm run build      # → index.html and ai.html (~1.1 MB each)
 ```
 
 ### Tests
 
-End-to-end tests run the built `index.html` in Chromium, Firefox and WebKit: both languages, splitting, merging, whole folders with direct writing, auto-repeat, and a check that the page makes no external requests.
+End-to-end tests run the built `index.html` in Chromium, Firefox and WebKit: both languages, splitting, merging, whole folders with direct writing, auto-repeat, and a check that the page makes no external requests. The AI cabinet is tested against a stand-in for the model, without a key or real requests.
 
 ```bash
 npm install
@@ -104,9 +113,11 @@ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/repo -w /repo
 ```
 
 ```
-src/scan-converter.html   source
+src/scan-converter.html   converter source
+src/ai.html               AI cabinet source
 build.mjs                 build script (embeds libraries, font and their licences)
 index.html                built app — served by GitHub Pages, also the offline download
+ai.html                   built AI cabinet
 tests/e2e/                end-to-end tests (Playwright)
 ```
 

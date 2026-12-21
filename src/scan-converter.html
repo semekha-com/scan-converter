@@ -30,7 +30,7 @@
 <title>Semekha Scan Converter</title>
 <meta name="claude:search" content="Semekha Scan Converter — робочий інструмент для сканів у браузері в стилі ERP-програми: меню модулів зліва, панель інструментів і панель параметрів справа. Розбиває TIFF і PDF на JPEG по сторінках (файли або ціла папка з підпапками, без дублів), збирає JPEG, PNG, TIFF і PDF в один PDF з прогнозом розміру, стисненням під задані МБ і розділенням на частини, а також перетворює цілі папки зображень у PDF. Має автовирівнювання перекосу, обрізання фону, яскравість, контраст, відбілення, різкість і чорно-білий режим, історію та збереження налаштувань. Працює без інтернету.">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1720);--side:light-dark(#f5f7fa,#131c26);--ink:light-dark(#16191d,#e6ebf0);--mute:light-dark(#59636e,#9aa8b6);--line:light-dark(#d4dce4,#2e3c4d);--ctrl:light-dark(#8994a2,#5b6d82);--acc:#1d5fd8;--acc-t:light-dark(#1d5fd8,#7cb3ff);--accs:light-dark(#e6eefc,#18294a);--card:light-dark(#f5f7fa,#16212c);--ok:light-dark(#1a7f37,#4cc38a);--warn:light-dark(#9a6700,#e3b341);--bad:light-dark(#c62828,#ff7b72)}
+/*@shared css-base*/:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1720);--side:light-dark(#f5f7fa,#131c26);--ink:light-dark(#16191d,#e6ebf0);--mute:light-dark(#59636e,#9aa8b6);--line:light-dark(#d4dce4,#2e3c4d);--ctrl:light-dark(#8994a2,#5b6d82);--acc:#1d5fd8;--acc-t:light-dark(#1d5fd8,#7cb3ff);--accs:light-dark(#e6eefc,#18294a);--card:light-dark(#f5f7fa,#16212c);--ok:light-dark(#1a7f37,#4cc38a);--warn:light-dark(#9a6700,#e3b341);--bad:light-dark(#c62828,#ff7b72)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -57,13 +57,13 @@ a.btn{font:inherit;font-size:12.5px;min-height:28px;padding:0 9px;border-radius:
 a.btn:hover{border-color:var(--ink)}
 main:focus{outline:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
+/*@end*/</style>
 <style id="fonts"></style>
 </head>
 <body>
 <a class="skip" href="#main">Перейти до основного вмісту</a>
 <style>
-.app{display:grid;grid-template-columns:212px minmax(0,1fr);min-height:100vh}
+/*@shared css-app*/.app{display:grid;grid-template-columns:212px minmax(0,1fr);min-height:100vh}
 .side{background:var(--side);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;overflow-y:auto}
 .brand{display:flex;gap:10px;align-items:center;padding:4px 8px 12px}
 .brand svg{width:34px;height:34px;flex:none}
@@ -97,7 +97,7 @@ main:focus{outline:none}
  .nav button[data-m]::after{content:attr(data-m);color:var(--mute);font-weight:400;font-size:10.5px;margin-left:auto}
  .nav button[aria-current=page][data-m]::after{color:var(--acc-t)}
 }
-</style>
+/*@end*/</style>
 <div class="app">
 <aside class="side" aria-label="Меню програми">
 <div class="brand">
@@ -126,7 +126,7 @@ main:focus{outline:none}
 </aside>
 
 <style>
-.main{display:flex;flex-direction:column;min-width:0}
+/*@shared css-main*/.main{display:flex;flex-direction:column;min-width:0}
 .vh{padding:14px 20px 8px}
 .vh h1{font-size:20px;line-height:1.2;margin:0;font-weight:600}
 .vh p{margin:2px 0 0;color:var(--mute);font-size:13px;max-width:780px}
@@ -145,7 +145,7 @@ main:focus{outline:none}
 @media(max-width:1100px){.body{grid-template-columns:minmax(0,1fr)}.panel{border-left:0;border-top:1px solid var(--line)}}
 @media(max-width:960px){.tb .sep{display:none}}
 @media(max-width:760px){.vh,.tb,.work{padding-left:14px;padding-right:14px}.tb{position:static}.tb .grow{display:none}}
-</style>
+/*@end*/</style>
 <main class="main" id="main" tabindex="-1">
 <div class="vh"><h1 id="vt"></h1><p id="vd"></p></div>
 <div class="tb" id="tb"></div>
@@ -157,7 +157,7 @@ main:focus{outline:none}
 <div id="park" hidden>
 
 <style>
-.grp{background:var(--bg);border:1px solid var(--line);border-radius:10px}
+/*@shared css-form*/.grp{background:var(--bg);border:1px solid var(--line);border-radius:10px}
 .grp>summary{padding:9px 12px;font-weight:600;cursor:pointer;font-size:13.5px;display:flex;justify-content:space-between;gap:8px;list-style:none}
 .grp>summary::-webkit-details-marker{display:none}
 .grp>summary::after{content:"";width:7px;height:7px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin:-4px 2px 0;flex:none}
@@ -180,7 +180,7 @@ main:focus{outline:none}
 .seg label:has(input:checked){border-color:var(--acc-t);background:var(--accs)}
 .seg b{display:block;font-weight:600}
 .seg small{color:var(--mute);font-size:11.5px;line-height:1.3;display:block}
-</style>
+/*@end*/</style>
 
 <!-- ---- панелі параметрів ---- -->
 <details class="grp" id="b-jpg" open><summary>Формат і назви <span id="b-jpg-s"></span></summary><div class="f">
@@ -314,7 +314,7 @@ main:focus{outline:none}
 
 <!-- ---- робочі області ---- -->
 <style>
-.drop{display:grid;place-items:center;text-align:center;gap:4px;min-height:150px;border:2px dashed var(--line);border-radius:12px;background:var(--card);padding:22px;cursor:pointer;margin-bottom:16px}
+/*@shared css-drop*/.drop{display:grid;place-items:center;text-align:center;gap:4px;min-height:150px;border:2px dashed var(--line);border-radius:12px;background:var(--card);padding:22px;cursor:pointer;margin-bottom:16px}
 .drop.over{border-color:var(--acc-t);background:var(--accs)}
 .drop.small{min-height:48px;display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 14px}
 .drop.small svg{width:24px;height:24px;flex:none}.drop.small b{font-size:15px}.drop.small small{display:none}
@@ -327,7 +327,7 @@ main:focus{outline:none}
 .msg{color:var(--mute);font-size:14px;overflow-wrap:anywhere;margin:0}
 .empty{border:1px dashed var(--line);border-radius:12px;padding:40px 20px;text-align:center;color:var(--mute)}
 .empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
-</style>
+/*@end*/</style>
 <div id="w-files">
 <label id="drop" class="drop" tabindex="0" role="button">
 <svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M14 6h26l12 12v40H14z"/><path d="M40 6v12h12"/><path d="M24 34h18M24 42h18M24 50h12"/></svg>
@@ -526,14 +526,14 @@ let dl=null;
 if(inClaude){window.claude.use('downloads').then(d=>{dl=d;}).catch(()=>{});}
 
 /* ================= мова інтерфейсу / interface language ================= */
-const LANGS=['uk','en'];
+/*@shared lang*/const LANGS=['uk','en'];
 let lang=(()=>{try{
   const q=new URLSearchParams(location.search).get('lang');if(LANGS.includes(q)){localStorage.setItem('sc_lang',q);return q;}
   const v=localStorage.getItem('sc_lang');if(LANGS.includes(v))return v;
   if(localStorage.getItem('tif2jpg'))return 'uk'; /* користувачі попередніх версій */
 }catch(e){}return /^uk\b/i.test(navigator.language||'')?'uk':'en';})();
 const T=(uk,en)=>lang==='en'?en:uk;
-/* статичні тексти сторінки: українська → англійська */
+/*@end*//* статичні тексти сторінки: українська → англійська */
 const I18N={
 'Зображення та PDF — в обидва боки':'Images and PDF — both ways',
 'Розбити на сторінки':'Split into pages','Файли':'Files','Ціла папка':'Whole folder','Зібрати PDF':'Merge into PDF','Сервіс':'Tools','Історія':'History','Налаштування':'Settings',
@@ -625,15 +625,15 @@ const whatL=w=>lang==='en'?(WHAT_EN[w]||w):(WHAT_UK[w]||w);
 $('ver').textContent=VER;$('ver2').textContent=VER;$('ver3').textContent=VER;$('rel3').textContent=REL;$('rel').textContent=REL;
 
 /* ================= бібліотеки: лише вбудовані, мережі сторінка не має ================= */
-const GLB={utif:'UTIF',jszip:'JSZip',pdf:'pdfjsLib',pdfw:'pdfjsWorker',pdflib:'PDFLib'};
+/*@shared libs*/const GLB={utif:'UTIF',jszip:'JSZip',pdf:'pdfjsLib',pdfw:'pdfjsWorker',pdflib:'PDFLib'};
 let EMB={};try{EMB=JSON.parse($('libs').textContent||'{}');}catch(e){}
 const offline=Object.keys(GLB).every(k=>EMB[k])&&typeof DecompressionStream!=='undefined';
-function netTexts(){
+/*@end*/function netTexts(){
   $('netb').textContent=offline?T('● працює без інтернету','● works offline'):T('● оновіть браузер','● update your browser');
   $('netInfo').textContent=offline?T('Усі бібліотеки вбудовані — інтернет не потрібен.','All libraries are built in — no internet needed.'):T('Цей браузер застарілий: він не може розпакувати вбудовані бібліотеки. Оновіть його.','This browser is too old to unpack the built-in libraries. Please update it.');
 }
 netTexts();
-const libP={};
+/*@shared lib*/const libP={};
 function lib(n){
   if(window[GLB[n]])return Promise.resolve();
   if(!libP[n])libP[n]=(async()=>{
@@ -646,10 +646,10 @@ function lib(n){
   return libP[n];
 }
 async function pdfjs(){await lib('pdf');await lib('pdfw');}
-setTimeout(()=>{lib('utif').catch(()=>{});lib('jszip').catch(()=>{});},300);
+/*@end*/setTimeout(()=>{lib('utif').catch(()=>{});lib('jszip').catch(()=>{});},300);
 
 /* ================= спільне ================= */
-async function save(name,data){
+/*@shared util*/async function save(name,data){
   if(inClaude){
     if(!dl)return false;
     try{await dl.save({filename:name,data});return true;}catch(e){return false;}
@@ -686,8 +686,8 @@ function tiffCanvas(buf,d,ifds,dpi){
 }
 const isBilevel=d=>d&&d.t258&&+d.t258[0]===1;
 
-/* ================= мінімальний запис .xlsx ================= */
-const colL=i=>{let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26;}return s;};
+/*@end*//* ================= мінімальний запис .xlsx ================= */
+/*@shared xlsx*/const colL=i=>{let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26;}return s;};
 const xe=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'');
 async function xlsx(sheets){
   await lib('jszip');const z=new JSZip(),H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -706,10 +706,10 @@ async function xlsx(sheets){
   });
   return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
-const KBn=b=>b==null?'':Math.round(b/102.4)/10;
+/*@end*/const KBn=b=>b==null?'':Math.round(b/102.4)/10;
 
 /* ================= геометрія: обрізання й вирівнювання ================= */
-function otsu(h,N){let sum=0;for(let i=0;i<256;i++)sum+=i*h[i];let sB=0,wB=0,best=0,t=128;for(let i=0;i<256;i++){wB+=h[i];if(!wB)continue;const wF=N-wB;if(!wF)break;sB+=i*h[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>best){best=v;t=i;}}return t;}
+/*@shared geom*/function otsu(h,N){let sum=0;for(let i=0;i<256;i++)sum+=i*h[i];let sB=0,wB=0,best=0,t=128;for(let i=0;i<256;i++){wB+=h[i];if(!wB)continue;const wF=N-wB;if(!wF)break;sB+=i*h[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>best){best=v;t=i;}}return t;}
 function grayOf(cv,max){
   const k=Math.min(1,max/Math.max(cv.width,cv.height)),w=Math.max(1,Math.round(cv.width*k)),h=Math.max(1,Math.round(cv.height*k));
   const [c,x]=canvas(w,h);x.imageSmoothingQuality='high';x.drawImage(cv,0,0,w,h);
@@ -767,7 +767,7 @@ function geom(cv,e){
   }
   return out;
 }
-/* сторінка фактично чорно-біла (скан у PDF тощо): майже немає кольору й півтонів */
+/*@end*//* сторінка фактично чорно-біла (скан у PDF тощо): майже немає кольору й півтонів */
 function looksBW(cv){
   const k=Math.min(1,700/Math.max(cv.width,cv.height)),w=Math.max(1,Math.round(cv.width*k)),h=Math.max(1,Math.round(cv.height*k)),[c,x]=canvas(w,h);
   x.drawImage(cv,0,0,w,h);const d=x.getImageData(0,0,w,h).data,n=w*h;c.width=0;let mid=0,col=0;
@@ -1049,7 +1049,7 @@ async function countPages(file,kind){
 }
 
 /* ================= PDF: джерела, кодування, складання ================= */
-const A4=[595.28,841.89];
+/*@shared pages*/const A4=[595.28,841.89];
 let sid=0;
 function exifOrient(buf){
   const v=new DataView(buf);if(v.byteLength<4||v.getUint16(0)!==0xFFD8)return 1;let o=2;
@@ -1087,7 +1087,7 @@ async function renderItem(it,dpi){
   if(it.rot%4){const r=it.rot%4,sw=r%2;const [c2,x]=canvas(sw?cv.height:cv.width,sw?cv.width:cv.height);x.translate(c2.width/2,c2.height/2);x.rotate(r*Math.PI/2);x.drawImage(cv,-cv.width/2,-cv.height/2);cv.width=cv.height=0;cv=c2;if(sw)[pw,ph]=[ph,pw];}
   return{cv,pw,ph};
 }
-const deflateOK=typeof CompressionStream!=='undefined';
+/*@end*/const deflateOK=typeof CompressionStream!=='undefined';
 async function deflate(u8){const s=new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate'));return new Uint8Array(await new Response(s).arrayBuffer());}
 function packBW(cv){const W=cv.width,H=cv.height,d=cv.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data,rb=(W+7)>>3,o=new Uint8Array(rb*H);for(let y=0;y<H;y++){let p=y*W*4;const r=y*rb;for(let x=0;x<W;x++,p+=4)if(d[p]>127)o[r+(x>>3)]|=128>>(x&7);}return o;}
 /* 1-бітний PNG (як факс-TIFF, але PNG) */
