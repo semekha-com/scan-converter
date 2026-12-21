@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5 — 2026-12-21
+- Network access is blocked by the page itself (Content-Security-Policy); libraries are only the embedded ones, the CDN fallback for very old browsers is gone
+- Dark theme with readable accents and visible field borders; theme switch (system / light / dark) in Settings
+- Phones: all sections visible at once, controls at least 44 px high, history and folder tables readable on narrow screens
+- Keyboard and screen readers: skip link, landmarks, live status messages, focus kept when moving pages and returned after the preview closes
+- One main button per toolbar; confirmation before clearing pages or history and before resetting settings
+- Fixed: page numbers hidden under thumbnails, size estimate stuck on "calculating…", enhancement preview shown in the wrong section, singular and plural forms
+
 ## 1.4 — 2026-12-16
 - Product renamed to **Semekha Scan Converter** (was Scan Converter / СканКонвертер) in both languages: page title, interface, PDF metadata, Excel reports, exported settings and history file names
 - Saved settings and history from earlier versions keep working

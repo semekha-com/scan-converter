@@ -9,7 +9,7 @@ import { generate } from './gen.mjs';
 
 mkdirSync(join(OUT, 'shots'), { recursive: true });
 await generate();
-for (const name of ['basic', 'i18n', 'folder']) {
+for (const name of ['basic', 'i18n', 'interface', 'folder']) {
   if (process.env.BASE && name === 'folder') continue; // needs its own local server
   console.log('— ' + name);
   const n = results.length;

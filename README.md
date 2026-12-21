@@ -72,12 +72,12 @@ Writing directly into folders uses the File System Access API; the browser asks 
 
 - Everything runs in your browser. Your files are never uploaded anywhere — there is no server.
 - No usage statistics, analytics, cookies or tracking. Settings and history are kept only in your browser's local storage.
-- All libraries and the font are embedded in `index.html`, so the app makes no network requests while it works. The only exception: very old browsers without `DecompressionStream` (Chrome/Edge before 80, Firefox before 113, Safari before 16.4) cannot unpack the embedded libraries, and the page then downloads that library code from public CDNs (cdnjs.cloudflare.com, cdn.jsdelivr.net). Your files are never sent there either.
+- All libraries and the font are embedded in `index.html`, so the app makes no network requests while it works. Network access is also blocked by the page itself (Content-Security-Policy), so it cannot send or load anything. Browsers too old to unpack the libraries (Firefox before 113, Safari before 16.4) show a request to update.
 - The online version is the same file served by GitHub Pages; the downloaded copy works the same way from disk.
 
 ## Build from source
 
-The app is a single HTML file. `src/scan-converter.html` loads libraries from a CDN when they are not embedded; the build embeds them (gzip + base64) together with the font, so the result works fully offline.
+The app is a single HTML file. The build takes `src/scan-converter.html` and embeds the libraries (gzip + base64) and the font, so the result works fully offline. The source file does not work without the build.
 
 ```bash
 npm install
