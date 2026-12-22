@@ -1,11 +1,11 @@
 /* ================= сховище: IndexedDB цього браузера ================= */
-/* docs — реквізити й стан, files — вміст файлу та сторінки для моделі, parties — контрагенти, items і ties — номенклатура */
+/* docs — реквізити й стан, files — вміст файлу та сторінки для моделі, parties — контрагенти, items і ties — номенклатура, log — журнал збережень */
 let db=null,storeErr='';
 const mem=new Map(); /* коли зберігання вимкнено або браузер його не дозволяє */
 const META=['id','name','size','n','at','st','v','ai','runs','model','lines','edited','ok','out','err','cost','cat','rot','bas'];
 function openDb(){return new Promise((ok,no)=>{
-  const r=indexedDB.open('sc_ai',2);
-  r.onupgradeneeded=()=>{const d=r.result;for(const n of ['docs','files','parties','items','ties'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n,n==='files'?undefined:{keyPath:'id'});};
+  const r=indexedDB.open('sc_ai',3);
+  r.onupgradeneeded=()=>{const d=r.result;for(const n of ['docs','files','parties','items','ties','log'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n,n==='files'?undefined:{keyPath:'id'});};
   let late=false;r.onblocked=()=>{late=true;no(new Error(T('кабінет відкрито в іншій вкладці, закрийте її','the cabinet is open in another tab, close it')));};
   r.onsuccess=()=>{const d=r.result;if(late){d.close();return;}d.onversionchange=()=>d.close();ok(d);};r.onerror=()=>no(r.error);
 });}
@@ -34,7 +34,7 @@ async function loadAll(){
   try{
     db=await openDb();
     const get=n=>tx(n,'readonly',s=>s.getAll());
-    parties=(await get('parties'))||[];items=(await get('items'))||[];ties=new Map(((await get('ties'))||[]).map(t=>[t.id,t]));itemsChanged();
+    parties=(await get('parties'))||[];items=(await get('items'))||[];ties=new Map(((await get('ties'))||[]).map(t=>[t.id,t]));itemsChanged();log=((await get('log'))||[]).sort((a,b)=>a.at-b.at);
     docs=((await get('docs'))||[]).map(d=>({...d,edited:new Set(d.edited||[]),runs:d.runs||{}})).sort((a,b)=>a.at-b.at);
     /* вміст без картки (вкладку закрили посеред роботи) не лишаємо; найновіші може саме додавати інша вкладка */
     const ids=new Set(docs.map(d=>d.id)),lost=((await tx('files','readonly',s=>s.getAllKeys()))||[]).filter(i=>!ids.has(i)&&!(parseInt(String(i).slice(0,8),36)>Date.now()-36e5));
@@ -47,10 +47,10 @@ async function setStore(on){
   if(on){
     set.store=true;db=await openDb();
     for(const d of docs){await writeDoc(d);if(mem.has(d.id))await putFile(d.id,mem.get(d.id));}
-    parties.forEach(saveParty);putAll('items',items);putAll('ties',[...ties.values()]);
+    parties.forEach(saveParty);putAll('items',items);putAll('ties',[...ties.values()]);for(const r of log.slice())await saveLog(r);
   }else{
     for(const d of docs)if(!mem.has(d.id))mem.set(d.id,await getFile(d.id));
-    for(const n of ['docs','files','parties','items','ties'])await tx(n,'readwrite',s=>s.clear());
+    for(const n of ['docs','files','parties','items','ties','log'])await tx(n,'readwrite',s=>s.clear());
     db.close();db=null;set.store=false;
   }
   saveSet();

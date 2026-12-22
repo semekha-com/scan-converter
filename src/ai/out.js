@@ -40,31 +40,29 @@ async function exportData(kind){
   else if(kind==='csv')await save(n+'.csv',csv(tableOf(list,pl0)));
   else await save(n+'.json',json(list,pl0));
 }
-function saved(list,r){
-  const t=Date.now();list.forEach(d=>{d.out=t;saveDoc(d);});sel.clear();const L=links(),rest=docs.filter(d=>!['out'].includes(stOf(d,L))).length;
-  note={bad:!!(r&&r.stop),t:(r&&r.stop?T('Зупинено. ','Stopped. '):'')+T('Збережено '+pl(list.length,'документ','документи','документів')+' і реєстр.','Saved '+enPl(list.length,'document')+' and the register.')+outNote(r)+(rest?T(' Ще не збережено: '+rest+'.',' Not saved yet: '+rest+'.'):'')};draw();
+function saved(list,r,t){
+  list.forEach(d=>{d.out=t;saveDoc(d);});sel.clear();const L=links(),rest=docs.filter(d=>!['out'].includes(stOf(d,L))).length;
+  note={bad:!!(r&&r.stop),t:(r&&r.stop?T('Зупинено. ','Stopped. '):'')+T('Збережено '+pl(list.length,'документ','документи','документів')+' і реєстр.','Saved '+enPl(list.length,'document')+' and the register.')+outNote(r)+(rest?T(' Ще не збережено: '+rest+'.',' Not saved yet: '+rest+'.'):''),go:'log'};draw();
 }
 const nothing=r=>{note={bad:true,t:T('Зупинено, нічого не збережено.','Stopped, nothing was saved.')};draw();if(r.err)throw r.err;};
 const regName=()=>T('реєстр_','register_')+today()+'.xlsx';
+const recFile=(x,buf)=>({doc:x.d.id,src:x.d.name,dir:x.dir,name:x.name,size:buf.byteLength,prev:x.d.out||0,end:''});
 async function saveZip(){
-  await lib('jszip');const list=outDocs(),p=plan(list),z=new JSZip();
-  const r=await eachOut(p,(x,buf)=>{z.file((x.dir?x.dir+'/':'')+x.name,buf);});if(r&&r.stop)return nothing(r);
+  await lib('jszip');const list=outDocs(),p=plan(list),z=new JSZip(),name=T('документи_','documents_')+today()+'.zip',rec=newRec('zip',name);
+  const r=await eachOut(p,(x,buf)=>{z.file((x.dir?x.dir+'/':'')+x.name,buf);rec.files.push(recFile(x,buf));});if(r&&r.stop)return nothing(r);
   z.file(regName(),await register(list,p));
-  await save(T('документи_','documents_')+today()+'.zip',await z.generateAsync({type:'blob',compression:'STORE'}));saved(list,r);
+  await save(name,await z.generateAsync({type:'blob',compression:'STORE'}));await saveLog(rec);saved(list,r,rec.at);
 }
 async function saveDir(){
   const list=outDocs();let root;try{root=await window.showDirectoryPicker({mode:'readwrite',id:'scans-ai'});}catch(e){if(e.name!=='AbortError')throw e;return;}
-  const p=plan(list),done=[];
-  /* наявних файлів не перезаписуємо */
-  const put=async(h,name,data)=>{const x=extOf(name),b=name.slice(0,name.length-x.length);let c=name;
-    for(let i=2;;i++){let has=true;try{await h.getFileHandle(c);}catch(e){if(e.name==='NotFoundError')has=false;else if(e.name!=='TypeMismatchError')throw e;}if(!has)break;c=b+'_'+i+x;}
-    const w=await (await h.getFileHandle(c,{create:true})).createWritable();await w.write(data);await w.close();const n=data.size??data.byteLength;if((await (await h.getFileHandle(c)).getFile()).size!==n)throw new Error(T('файл «'+c+'» записано не повністю','the file “'+c+'” was not written completely'));return c;};
-  let r;
-  try{r=await eachOut(p,async(x,buf)=>{let h=root;for(const s of x.dir.split('/').filter(Boolean))h=await h.getDirectoryHandle(s,{create:true});x.name=await put(h,x.name,buf);done.push(x);});}
+  const p=plan(list),done=[],rec=newRec('dir',root.name,root);let r;
+  try{r=await eachOut(p,async(x,buf)=>{const h=await dirFor(rec,x.dir);x.name=await putNew(h,x.name,buf);done.push(x);rec.files.push({...recFile(x,buf),sha:await sha(buf)});if(done.length%20===1)await saveLog(rec);});}
   catch(e){r={stop:true,err:e,kept:0,bad:0};}
-  /* зупинка чи збій посередині: уже записане потрапляє в реєстр і вважається збереженим */
+  /* зупинка чи збій посередині: уже записане потрапляє в реєстр і журнал та вважається збереженим */
   if(!done.length)return nothing(r);
-  await put(root,regName(),await register(done.map(x=>x.d),done));saved(done.map(x=>x.d),r);if(r&&r.err)throw new Error(r.err.message+T('. Записано до збою: ','. Written before the failure: ')+done.length);
+  try{const b=await (await register(done.map(x=>x.d),done)).arrayBuffer();rec.files.push({doc:'',src:'',dir:'',name:await putNew(root,regName(),b),size:b.byteLength,sha:await sha(b),end:''});}
+  catch(e){if(!r||!r.err)r={kept:0,bad:0,...r,stop:true,err:e};}
+  await saveLog(rec);saved(done.map(x=>x.d),r,rec.at);if(r&&r.err)throw new Error(r.err.message+T('. Записано до збою: ','. Written before the failure: ')+done.length);
 }
 /* налаштування й довідник одним файлом, без ключа й документів */
 const setup=()=>save('scan-converter-ai_'+today()+'.json',new Blob([JSON.stringify({app:'scan-converter-ai',v:1,settings:set,parties,items,ties:[...ties.values()]},null,2)],{type:'application/json'}));

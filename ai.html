@@ -205,6 +205,7 @@ dialog .btns{justify-content:flex-end}
 .th{display:flex;flex-wrap:wrap;gap:10px}.sg{border-bottom:1px solid var(--line);padding-bottom:14px}.sg:first-of-type h2{margin-top:0}
 .pg{width:150px;display:flex;flex-direction:column;gap:5px;font-size:12.5px}.pg img{width:100%;height:190px;object-fit:contain;background:var(--card);border:1px solid var(--line);border-radius:6px}.pg.off img{opacity:.3}
 .pg button{min-height:28px;font-size:12px;padding:0 6px;justify-content:center}.pg button[aria-pressed=true]{background:var(--accs);border-color:var(--acc-t);color:var(--acc-t);font-weight:600}
+.lg{min-width:620px}.lg .lf>td{background:var(--card);padding:8px 14px 12px}.lg .lf table{font-size:12.5px}.lg .lf td{overflow-wrap:anywhere}
 .cmp select{width:auto}.card ol{margin:0;padding-left:20px;font-size:13.5px}.card li{margin:4px 0}
 body.over .grid{outline:3px dashed var(--acc-t);outline-offset:3px}
 @media(max-width:900px){.rv{grid-template-columns:minmax(0,1fr)}.vp{max-height:60vh;min-height:0}}
@@ -552,13 +553,13 @@ const est1=(d,m=set.model)=>costOf(m,pagesOf(d&&d.n)*2835+1500,set.lines?2500:10
 function est(list,m=set.model){const r=real[m],k=r&&r.guess?r.usd/r.guess:1;return list.reduce((s,d)=>s+est1(d,m),0)*k;}
 
 /* ================= сховище: IndexedDB цього браузера ================= */
-/* docs — реквізити й стан, files — вміст файлу та сторінки для моделі, parties — контрагенти, items і ties — номенклатура */
+/* docs — реквізити й стан, files — вміст файлу та сторінки для моделі, parties — контрагенти, items і ties — номенклатура, log — журнал збережень */
 let db=null,storeErr='';
 const mem=new Map(); /* коли зберігання вимкнено або браузер його не дозволяє */
 const META=['id','name','size','n','at','st','v','ai','runs','model','lines','edited','ok','out','err','cost','cat','rot','bas'];
 function openDb(){return new Promise((ok,no)=>{
-  const r=indexedDB.open('sc_ai',2);
-  r.onupgradeneeded=()=>{const d=r.result;for(const n of ['docs','files','parties','items','ties'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n,n==='files'?undefined:{keyPath:'id'});};
+  const r=indexedDB.open('sc_ai',3);
+  r.onupgradeneeded=()=>{const d=r.result;for(const n of ['docs','files','parties','items','ties','log'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n,n==='files'?undefined:{keyPath:'id'});};
   let late=false;r.onblocked=()=>{late=true;no(new Error(T('кабінет відкрито в іншій вкладці, закрийте її','the cabinet is open in another tab, close it')));};
   r.onsuccess=()=>{const d=r.result;if(late){d.close();return;}d.onversionchange=()=>d.close();ok(d);};r.onerror=()=>no(r.error);
 });}
@@ -587,7 +588,7 @@ async function loadAll(){
   try{
     db=await openDb();
     const get=n=>tx(n,'readonly',s=>s.getAll());
-    parties=(await get('parties'))||[];items=(await get('items'))||[];ties=new Map(((await get('ties'))||[]).map(t=>[t.id,t]));itemsChanged();
+    parties=(await get('parties'))||[];items=(await get('items'))||[];ties=new Map(((await get('ties'))||[]).map(t=>[t.id,t]));itemsChanged();log=((await get('log'))||[]).sort((a,b)=>a.at-b.at);
     docs=((await get('docs'))||[]).map(d=>({...d,edited:new Set(d.edited||[]),runs:d.runs||{}})).sort((a,b)=>a.at-b.at);
     /* вміст без картки (вкладку закрили посеред роботи) не лишаємо; найновіші може саме додавати інша вкладка */
     const ids=new Set(docs.map(d=>d.id)),lost=((await tx('files','readonly',s=>s.getAllKeys()))||[]).filter(i=>!ids.has(i)&&!(parseInt(String(i).slice(0,8),36)>Date.now()-36e5));
@@ -600,10 +601,10 @@ async function setStore(on){
   if(on){
     set.store=true;db=await openDb();
     for(const d of docs){await writeDoc(d);if(mem.has(d.id))await putFile(d.id,mem.get(d.id));}
-    parties.forEach(saveParty);putAll('items',items);putAll('ties',[...ties.values()]);
+    parties.forEach(saveParty);putAll('items',items);putAll('ties',[...ties.values()]);for(const r of log.slice())await saveLog(r);
   }else{
     for(const d of docs)if(!mem.has(d.id))mem.set(d.id,await getFile(d.id));
-    for(const n of ['docs','files','parties','items','ties'])await tx(n,'readwrite',s=>s.clear());
+    for(const n of ['docs','files','parties','items','ties','log'])await tx(n,'readwrite',s=>s.clear());
     db.close();db=null;set.store=false;
   }
   saveSet();
@@ -1346,6 +1347,92 @@ async function eachOut(p,fn){
   r.stop=ac.signal.aborted;r.err=err;return r;
 }
 const outNote=r=>r?(r.kept?T(' Без змін, бо підписані або захищені: ',' Unchanged because signed or protected: ')+r.kept+'.':'')+(r.bad?T(' Сторінок, де текст не розпізнано: ',' Pages where no text was recognised: ')+r.bad+'.':''):'';
+/* ================= журнал збережень і скасування ================= */
+/* запис: {id, at, kind:'dir'|'zip', root, h — папка, dirs — створені нами підпапки, files:[{doc,src,dir,name,size,sha,prev,end}], undone} */
+/* end: del — видалено скасуванням, miss — файлу вже не було, left — лишили, бо файл змінено або документа немає в кабінеті */
+let log=[];
+const LOGMAX=200,logOpen=new Set();
+const sha=async b=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function saveLog(r){
+  if(!log.includes(r)){log.push(r);const old=log.splice(0,Math.max(0,log.length-LOGMAX));if(old.length&&db)delAll('log',old.map(x=>x.id));}
+  if(!db)return;
+  try{await tx('log','readwrite',s=>s.put(r));}
+  catch(e){if(e.name!=='DataCloneError')return storeFail(e);try{await tx('log','readwrite',s=>s.put({...r,h:null}));}catch(x){storeFail(x);}}
+}
+async function clearLog(){log=[];logOpen.clear();if(db)try{await tx('log','readwrite',s=>s.clear());}catch(e){storeFail(e);}}
+const newRec=(kind,root,h)=>({id:uid(),at:Math.max(Date.now(),...log.map(r=>r.at+1)),kind,root,h:h||null,dirs:[],files:[],undone:0});
+const recDocs=r=>r.files.filter(f=>f.doc);
+/* наявних файлів не перезаписуємо; недописаний файл прибираємо */
+async function putNew(h,name,data){
+  const x=extOf(name),b=name.slice(0,name.length-x.length);let c=name;
+  for(let i=2;;i++){let has=true;try{await h.getFileHandle(c);}catch(e){if(e.name==='NotFoundError')has=false;else if(e.name!=='TypeMismatchError')throw e;}if(!has)break;c=b+'_'+i+x;}
+  const f=await h.getFileHandle(c,{create:true});
+  try{const w=await f.createWritable();await w.write(data);await w.close();if((await f.getFile()).size!==(data.size??data.byteLength))throw new Error(T('файл «'+c+'» записано не повністю','the file “'+c+'” was not written completely'));}
+  catch(e){try{await h.removeEntry(c);}catch(x){}throw e;}
+  return c;
+}
+/* підпапка; створені нами запам'ятовуємо, щоб скасування прибрало лише їх */
+async function dirFor(rec,dir){
+  let h=rec.h,at='';
+  for(const s of dir.split('/').filter(Boolean)){at+=(at?'/':'')+s;
+    try{h=await h.getDirectoryHandle(s);}catch(e){if(e.name!=='NotFoundError')throw e;h=await h.getDirectoryHandle(s,{create:true});rec.dirs.push(at);}}
+  return h;
+}
+async function walk(h,dir){for(const s of dir.split('/').filter(Boolean))h=await h.getDirectoryHandle(s);return h;}
+/* документ знову незбережений, якщо його не зберігали іншим, не скасованим разом */
+function unsave(r,f){
+  const d=byId(f.doc);if(!d||d.out!==r.at)return;
+  const live=log.filter(x=>x!==r&&x.at<r.at&&x.files.some(y=>y.doc===f.doc&&(!y.end||y.end==='left'))).map(x=>x.at);
+  d.out=live.length?Math.max(...live):f.prev&&!log.some(x=>x.at===f.prev)?f.prev:0;saveDoc(d);
+}
+async function undo(r){
+  if(running||r.undone)return;const zip=r.kind==='zip',todo=r.files.filter(f=>!f.end),n=todo.filter(f=>f.doc).length;
+  if(!zip&&!r.h)throw new Error(T('браузер не зберіг доступу до цієї папки','the browser did not keep access to this folder'));
+  if(!await box('<h2 id="askT">'+T('Скасувати це збереження?','Undo this save?')+'</h2><p>'+(zip?T('Документи знову стануть незбереженими: '+n+'. Завантажений ZIP лишиться на диску.','Documents that become unsaved again: '+n+'. The downloaded ZIP stays on the disk.')
+    :T('З папки «'+esc(r.root)+'» буде видалено файли, які записав кабінет: '+todo.length+'. Документи лишаться в кабінеті й знову стануть незбереженими.','Files the cabinet wrote will be deleted from the folder “'+esc(r.root)+'”: '+todo.length+'. The documents stay in the cabinet and become unsaved again.')+'</p><p>'+
+      T('Не видаляються: файли, які ви змінили, файли документів, яких уже немає в кабінеті, і все, що записала не ця програма.','Not deleted: files you have changed, files of documents that are no longer in the cabinet, and anything this app did not write.'))+'</p>',T('Скасувати збереження','Undo the save'),T('Ні','No'),true))return;
+  if(!zip&&r.h.requestPermission&&await r.h.requestPermission({mode:'readwrite'})!=='granted')throw new Error(T('немає дозволу на цю папку','no permission for this folder'));
+  if(running)return;
+  let del=0,miss=0,left=0,err='',stop=false;note=null;running=true;stopRun=()=>{stop=true;};prog={n:0,of:todo.length};draw();
+  try{
+    if(!zip)try{await r.h.entries().next();}catch(e){throw new Error(T('папка «'+r.root+'» недоступна: її перенесли, видалили або диск не підключено','the folder “'+r.root+'” is not available: it was moved or deleted, or the disk is not connected'));}
+    for(const f of todo){
+      if(stop)break;
+      if(zip){f.end='del';del++;}
+      else try{
+        /* видаляємо лише те, що записали самі, і лише поки оригінал є в кабінеті */
+        let own=!f.doc;if(f.doc&&byId(f.doc))try{await getFile(f.doc);own=true;}catch(e){}
+        if(!own){f.end='left';left++;}
+        else{
+          const h=await walk(r.h,f.dir),x=await (await h.getFileHandle(f.name)).getFile();
+          if(x.size!==f.size||await sha(await x.arrayBuffer())!==f.sha){f.end='left';left++;}
+          else{await h.removeEntry(f.name);f.end='del';del++;}
+        }
+      }catch(e){if(e.name==='NotFoundError'){f.end='miss';miss++;}else err=err||'«'+f.name+'»: '+e.message;}
+      if(f.doc&&(f.end==='del'||f.end==='miss'))unsave(r,f);
+      if(++prog.n%20===0){await saveLog(r);if(!press)drawTb();}
+    }
+    /* непорожню папку браузер не видалить */
+    if(!zip&&r.files.every(f=>f.end))for(const p of [...r.dirs].reverse())try{const i=p.lastIndexOf('/');await (await walk(r.h,i<0?'':p.slice(0,i))).removeEntry(p.slice(i+1));}catch(e){}
+  }finally{running=false;stopRun=null;prog=null;if(r.files.every(f=>f.end))r.undone=Date.now();await saveLog(r);await released();}
+  note={bad:!!err||stop,t:(stop?T('Зупинено. ','Stopped. '):'')+(zip?T('Знову незбережених документів: ','Documents unsaved again: ')+del+'.':T('Видалено файлів: ','Files deleted: ')+del+'.'+(left?T(' Лишено, бо змінено або документа вже немає в кабінеті: ',' Kept, because changed or no longer in the cabinet: ')+left+'.':'')+(miss?T(' Уже не було на місці: ',' Already gone: ')+miss+'.':''))+
+    (err?T(' Не вдалося видалити ',' Could not delete ')+err+T('. Закрийте файл в інших програмах і повторіть.','. Close the file in other programs and try again.'):'')};
+  draw();
+}
+const when=t=>new Date(t).toLocaleString(T('uk-UA','en-GB'),{dateStyle:'short',timeStyle:'short'});
+const recState=r=>r.undone?T('Скасовано ','Undone ')+when(r.undone):r.files.some(f=>f.end)?T('Скасовано частково','Partly undone'):T('Збережено','Saved');
+const END={del:()=>T('видалено','deleted'),miss:()=>T('не було на місці','was not there'),left:()=>T('лишено','kept')};
+const endOf=(r,f)=>!f.end?T('збережено','saved'):r.kind==='zip'?T('скасовано','undone'):END[f.end]();
+const tbLog=()=>running?stopBtn():btn('logx',T('Завантажити журнал (Excel)','Download the journal (Excel)'),'',!log.length)+'<span class="grow"></span>'+btn('logclr',T('Очистити журнал','Clear the journal'),'dang',!log.length);
+function vLog(){
+  if(!log.length)return'<div class="empty"><b>'+T('Журнал порожній','The journal is empty')+'</b>'+T('Збережіть документи в папку або ZIP, і запис з’явиться тут.','Save documents to a folder or a ZIP and a record appears here.')+'</div>';
+  return'<div class="grid scr"><table class="lg"><thead><tr><th>'+T('Коли','When')+'</th><th>'+T('Куди','Where')+'</th><th class="n">'+T('Документів','Documents')+'</th><th>'+T('Стан','Status')+'</th><th></th></tr></thead><tbody>'+
+    [...log].reverse().map(r=>{const o=logOpen.has(r.id),L=recDocs(r),SHOW=300;
+      return'<tr><td class="nw">'+when(r.at)+'</td><td>'+(r.kind==='zip'?'ZIP: ':T('Папка: ','Folder: '))+esc(r.root)+'</td><td class="n"><button type="button" class="lnk" data-lo="'+r.id+'" aria-expanded="'+o+'" aria-label="'+T('Файли збереження, документів: ','Files of the save, documents: ')+L.length+'">'+L.length+(o?' ▴':' ▾')+'</button></td><td class="nw">'+recState(r)+'</td><td class="n">'+(r.undone?'':'<button type="button" data-lu="'+r.id+'"'+(running||r.kind==='dir'&&!r.h?' disabled':'')+'>'+T('Скасувати','Undo')+'</button>')+'</td></tr>'+
+        (o?'<tr class="lf"><td colspan="5"><table><thead><tr><th>'+T('Оригінал','Original')+'</th><th>'+T('Збережено як','Saved as')+'</th><th>'+T('Стан','Status')+'</th></tr></thead><tbody>'+r.files.slice(0,SHOW).map(f=>'<tr><td>'+esc(f.doc?f.src:T('Реєстр','Register'))+'</td><td>'+esc((f.dir?f.dir+'/':'')+f.name)+'</td><td class="nw">'+endOf(r,f)+'</td></tr>').join('')+'</tbody></table>'+(r.files.length>SHOW?'<p class="hint">'+T('Показано перші '+SHOW+', повний список — у файлі Excel.','The first '+SHOW+' are shown, the full list is in the Excel file.')+'</p>':'')+'</td></tr>':'');}).join('')+
+    '</tbody></table></div><p class="hint">'+T('Останні '+LOGMAX+' збережень. Журнал лежить у цьому браузері й нікуди не надсилається.','The last '+LOGMAX+' saves. The journal stays in this browser and is not sent anywhere.')+'</p>';
+}
+const logFile=async()=>save(T('журнал_','journal_')+today()+'.xlsx',await xlsx([{name:T('Журнал','Journal'),w:[18,10,26,34,30,42,18],rows:[[T('Коли','When'),T('Спосіб','Method'),T('Куди','Where'),T('Оригінал','Original'),T('Папка','Folder'),T('Збережено як','Saved as'),T('Стан','Status')],...[...log].reverse().flatMap(r=>r.files.map(f=>[new Date(r.at).toLocaleString('sv-SE').slice(0,16),r.kind==='zip'?'ZIP':T('Папка','Folder'),r.root,f.doc?f.src:T('Реєстр','Register'),f.dir,f.name,endOf(r,f)]))]}]));
 /* ================= додавання й збереження ================= */
 async function addFiles(fl){
   let bad=0,n=0;const added=[];
@@ -1388,31 +1475,29 @@ async function exportData(kind){
   else if(kind==='csv')await save(n+'.csv',csv(tableOf(list,pl0)));
   else await save(n+'.json',json(list,pl0));
 }
-function saved(list,r){
-  const t=Date.now();list.forEach(d=>{d.out=t;saveDoc(d);});sel.clear();const L=links(),rest=docs.filter(d=>!['out'].includes(stOf(d,L))).length;
-  note={bad:!!(r&&r.stop),t:(r&&r.stop?T('Зупинено. ','Stopped. '):'')+T('Збережено '+pl(list.length,'документ','документи','документів')+' і реєстр.','Saved '+enPl(list.length,'document')+' and the register.')+outNote(r)+(rest?T(' Ще не збережено: '+rest+'.',' Not saved yet: '+rest+'.'):'')};draw();
+function saved(list,r,t){
+  list.forEach(d=>{d.out=t;saveDoc(d);});sel.clear();const L=links(),rest=docs.filter(d=>!['out'].includes(stOf(d,L))).length;
+  note={bad:!!(r&&r.stop),t:(r&&r.stop?T('Зупинено. ','Stopped. '):'')+T('Збережено '+pl(list.length,'документ','документи','документів')+' і реєстр.','Saved '+enPl(list.length,'document')+' and the register.')+outNote(r)+(rest?T(' Ще не збережено: '+rest+'.',' Not saved yet: '+rest+'.'):''),go:'log'};draw();
 }
 const nothing=r=>{note={bad:true,t:T('Зупинено, нічого не збережено.','Stopped, nothing was saved.')};draw();if(r.err)throw r.err;};
 const regName=()=>T('реєстр_','register_')+today()+'.xlsx';
+const recFile=(x,buf)=>({doc:x.d.id,src:x.d.name,dir:x.dir,name:x.name,size:buf.byteLength,prev:x.d.out||0,end:''});
 async function saveZip(){
-  await lib('jszip');const list=outDocs(),p=plan(list),z=new JSZip();
-  const r=await eachOut(p,(x,buf)=>{z.file((x.dir?x.dir+'/':'')+x.name,buf);});if(r&&r.stop)return nothing(r);
+  await lib('jszip');const list=outDocs(),p=plan(list),z=new JSZip(),name=T('документи_','documents_')+today()+'.zip',rec=newRec('zip',name);
+  const r=await eachOut(p,(x,buf)=>{z.file((x.dir?x.dir+'/':'')+x.name,buf);rec.files.push(recFile(x,buf));});if(r&&r.stop)return nothing(r);
   z.file(regName(),await register(list,p));
-  await save(T('документи_','documents_')+today()+'.zip',await z.generateAsync({type:'blob',compression:'STORE'}));saved(list,r);
+  await save(name,await z.generateAsync({type:'blob',compression:'STORE'}));await saveLog(rec);saved(list,r,rec.at);
 }
 async function saveDir(){
   const list=outDocs();let root;try{root=await window.showDirectoryPicker({mode:'readwrite',id:'scans-ai'});}catch(e){if(e.name!=='AbortError')throw e;return;}
-  const p=plan(list),done=[];
-  /* наявних файлів не перезаписуємо */
-  const put=async(h,name,data)=>{const x=extOf(name),b=name.slice(0,name.length-x.length);let c=name;
-    for(let i=2;;i++){let has=true;try{await h.getFileHandle(c);}catch(e){if(e.name==='NotFoundError')has=false;else if(e.name!=='TypeMismatchError')throw e;}if(!has)break;c=b+'_'+i+x;}
-    const w=await (await h.getFileHandle(c,{create:true})).createWritable();await w.write(data);await w.close();const n=data.size??data.byteLength;if((await (await h.getFileHandle(c)).getFile()).size!==n)throw new Error(T('файл «'+c+'» записано не повністю','the file “'+c+'” was not written completely'));return c;};
-  let r;
-  try{r=await eachOut(p,async(x,buf)=>{let h=root;for(const s of x.dir.split('/').filter(Boolean))h=await h.getDirectoryHandle(s,{create:true});x.name=await put(h,x.name,buf);done.push(x);});}
+  const p=plan(list),done=[],rec=newRec('dir',root.name,root);let r;
+  try{r=await eachOut(p,async(x,buf)=>{const h=await dirFor(rec,x.dir);x.name=await putNew(h,x.name,buf);done.push(x);rec.files.push({...recFile(x,buf),sha:await sha(buf)});if(done.length%20===1)await saveLog(rec);});}
   catch(e){r={stop:true,err:e,kept:0,bad:0};}
-  /* зупинка чи збій посередині: уже записане потрапляє в реєстр і вважається збереженим */
+  /* зупинка чи збій посередині: уже записане потрапляє в реєстр і журнал та вважається збереженим */
   if(!done.length)return nothing(r);
-  await put(root,regName(),await register(done.map(x=>x.d),done));saved(done.map(x=>x.d),r);if(r&&r.err)throw new Error(r.err.message+T('. Записано до збою: ','. Written before the failure: ')+done.length);
+  try{const b=await (await register(done.map(x=>x.d),done)).arrayBuffer();rec.files.push({doc:'',src:'',dir:'',name:await putNew(root,regName(),b),size:b.byteLength,sha:await sha(b),end:''});}
+  catch(e){if(!r||!r.err)r={kept:0,bad:0,...r,stop:true,err:e};}
+  await saveLog(rec);saved(done.map(x=>x.d),r,rec.at);if(r&&r.err)throw new Error(r.err.message+T('. Записано до збою: ','. Written before the failure: ')+done.length);
 }
 /* налаштування й довідник одним файлом, без ключа й документів */
 const setup=()=>save('scan-converter-ai_'+today()+'.json',new Blob([JSON.stringify({app:'scan-converter-ai',v:1,settings:set,parties,items,ties:[...ties.values()]},null,2)],{type:'application/json'}));
@@ -1559,6 +1644,7 @@ const VIEWS={
   docs:[()=>T('Документи','Documents'),()=>T('Модель читає реквізити, ви підтверджуєте сумнівне, файли отримують нові назви.','The model reads the details, you confirm anything doubtful, files get new names.')],
   parties:[()=>T('Контрагенти','Counterparties'),()=>T('Поповнюється сам, коли ви підтверджуєте документи. Назва звідси йде в назви файлів.','Fills itself as you confirm documents. The name given here goes into file names.')],
   items:[()=>T('Номенклатура','Items'),()=>T('Ваш список товарів і назви, під якими їх пишуть постачальники.','Your list of items and the names suppliers use for them.')],
+  log:[()=>T('Журнал','Journal'),()=>T('Що, коли й під якою назвою збережено. Збереження можна скасувати.','What was saved, when and under which name. A save can be undone.')],
   quality:[()=>T('Точність','Accuracy'),()=>T('Відповіді моделі проти того, що ви підтвердили.','The model’s answers against what you confirmed.')],
   spend:[()=>T('Витрати','Spending'),()=>T('Орієнтовно, за цінами Anthropic. Точна сума — у вашому рахунку в них.','Approximate, at Anthropic’s prices. The exact amount is on your account with them.')],
   fields:[()=>T('Поля','Fields'),()=>T('Що саме читати з документів.','What to read from the documents.')],
@@ -1574,7 +1660,7 @@ const btn=(a,t,c,dis,ti)=>'<button type="button" data-act="'+a+'"'+(c?' class="'
 /* ціна на кнопці; читання без ШІ безкоштовне */
 const pr=(v,m)=>isLocal(m)?'':' · ≈ '+usd(v);
 const NOTE='<div id="note" role="status" aria-live="polite"></div>';
-function drawNote(){const n=$('note');if(n)n.innerHTML=note?'<p class="note'+(note.bad?' bad':'')+'">'+esc(note.t)+(note.go?' <button type="button" data-act="goReview">'+T('Перевірити','Check them')+'</button>':'')+'</p>':'';}
+function drawNote(){const n=$('note');if(n)n.innerHTML=note?'<p class="note'+(note.bad?' bad':'')+'">'+esc(note.t)+(note.go==='log'?' <button type="button" data-view="log">'+T('Журнал','Journal')+'</button>':note.go?' <button type="button" data-act="goReview">'+T('Перевірити','Check them')+'</button>':'')+'</p>':'';}
 /* елемент у фокусі знаходимо знову після перемалювання */
 function keepFocus(root,fn){
   const a=document.activeElement,inside=a&&root.contains(a);let q='';
@@ -1586,7 +1672,7 @@ function shell(){
   document.documentElement.lang=lang;document.title=T('Кабінет ШІ','AI cabinet')+' — Semekha Scan Converter';
   $('skip').textContent=T('Перейти до основного вмісту','Skip to main content');$('brandS').textContent=T('Кабінет ШІ','AI cabinet');
   $('side').setAttribute('aria-label',T('Меню програми','App menu'));$('nav').setAttribute('aria-label',T('Розділи','Sections'));
-  $('nav').innerHTML='<div class="nh">'+T('Робота','Work')+'</div>'+['docs','parties','items','quality','spend'].map(nav).join('')+'<div class="nh">'+T('Налаштування','Settings')+'</div>'+['fields','names','bas','connect'].map(nav).join('')+'<div class="nh">'+T('Інше','Other')+'</div><a href="index.html">'+T('← Конвертер без ШІ','← Converter without AI')+'</a>';
+  $('nav').innerHTML='<div class="nh">'+T('Робота','Work')+'</div>'+['docs','parties','items','log','quality','spend'].map(nav).join('')+'<div class="nh">'+T('Налаштування','Settings')+'</div>'+['fields','names','bas','connect'].map(nav).join('')+'<div class="nh">'+T('Інше','Other')+'</div><a href="index.html">'+T('← Конвертер без ШІ','← Converter without AI')+'</a>';
   $('meta').textContent=T('Сторінки документів надсилаються моделі лише після вашої згоди.','Document pages go to the model only after you agree.');
   document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lang===lang)));
   if(curView==='review'){$('vt').textContent=cur?cur.name:'';$('vd').textContent=T('Звірте поля зі сканом і підтвердьте.','Compare the fields with the scan and confirm.');}
@@ -1597,7 +1683,7 @@ function view(v,keepNote){if(v!=='split')closePack();if(v!=='review')dropImgs();
 function draw(){
   drawTb();
   if(curView==='docs')drawDocs();else if(curView==='review')drawReview();else if(curView==='split'){$('work').innerHTML=NOTE+'<div id="pack"></div>';drawPack();}
-  else{$('work').innerHTML=NOTE+({parties:vParties,items:vItems,quality:vQuality,fields:vFields,names:vNames,bas:vBas,spend:vSpend,connect:vConnect})[curView]();if(curView==='connect')drawUsage();}
+  else{$('work').innerHTML=NOTE+({parties:vParties,items:vItems,log:vLog,quality:vQuality,fields:vFields,names:vNames,bas:vBas,spend:vSpend,connect:vConnect})[curView]();if(curView==='connect')drawUsage();}
   drawNote();
 }
 /* часті зміни під час читання малюємо не частіше ніж 8 разів на секунду */
@@ -1619,7 +1705,7 @@ const exportMenu=dis=>dis?'':menu(T('Вивантажити','Export'),btn('xlsx
 const stopBtn=()=>btn('stop',T('Зупинити','Stop')+(prog&&prog.of>1?' · '+prog.n+T(' з ',' of ')+prog.of:''),'dang',false,'Esc');
 const back=()=>btn('list',T('← До списку','← To the list'));
 function drawTb(){
-  const t=$('tb'),h=curView==='docs'?tbDocs():curView==='review'?tbReview():curView==='split'?tbSplit():curView==='parties'?tbParties():curView==='items'?tbItems():curView==='quality'&&running?stopBtn():'';
+  const t=$('tb'),h=curView==='docs'?tbDocs():curView==='review'?tbReview():curView==='split'?tbSplit():curView==='parties'?tbParties():curView==='items'?tbItems():curView==='log'?tbLog():curView==='quality'&&running?stopBtn():'';
   t.hidden=!h;if(t.querySelector('details[open]')||t.contains(document.activeElement)&&/INPUT|SELECT/.test(document.activeElement.tagName))return;
   keepFocus(t,()=>{t.innerHTML=h;});
 }
@@ -1797,9 +1883,9 @@ function vQuality(){
 /* ================= події ================= */
 const byId=id=>docs.find(d=>d.id===id);
 let lastSel='';
-async function askDel(list){
+async function askDel(list,all){
   const n=list.length,un=list.filter(d=>!d.out).length;
-  return box('<h2 id="askT">'+T('Видалити '+pl(n,'документ','документи','документів')+'?','Delete '+enPl(n,'document')+'?')+'</h2><p>'+T('Зникнуть із кабінету разом із реквізитами. Файли на вашому диску лишаться.','They leave the cabinet along with their details. Files on your disk stay.')+(un?' '+T('Ще не збережено: ','Not saved yet: ')+un+'.':'')+'</p>',T('Видалити','Delete'),T('Скасувати','Cancel'),true);
+  return box('<h2 id="askT">'+T('Видалити '+pl(n,'документ','документи','документів')+'?','Delete '+enPl(n,'document')+'?')+'</h2><p>'+T('Зникнуть із кабінету разом із реквізитами. Файли на вашому диску лишаться.','They leave the cabinet along with their details. Files on your disk stay.')+(un?' '+T('Ще не збережено: ','Not saved yet: ')+un+'.':'')+(all&&log.length?' '+T('Журнал збережень теж очиститься.','The journal of saves is cleared too.'):'')+'</p>',T('Видалити','Delete'),T('Скасувати','Cancel'),true);
 }
 const ACT={
   add:()=>$('files').click(),addDir:()=>$('folder').click(),run:()=>{const p=picked();return run(p.length?p:docs.slice());},stop:()=>stopRun&&stopRun(),
@@ -1823,13 +1909,14 @@ const ACT={
   catSel:async()=>{const p=picked().filter(d=>d.v);if(!await box('<h2 id="askT">'+T('Категорія для ','Category for ')+T(pl(p.length,'документа','документів','документів'),enPl(p.length,'document'))+'</h2><label class="fl">'+T('Порожньо — як у контрагента','Empty means as in the counterparty')+'<input type="text" id="bc" list="bcs" maxlength="100"></label><datalist id="bcs">'+cats().map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist>',T('Застосувати','Apply')))return;
     const c=$('bc').value.trim();p.forEach(d=>{d.cat=c;saveDoc(d);});draw();},
   delSel:async()=>{const p=picked();if(await askDel(p)){await dropDocs(p);draw();}},
-  wipe:async()=>{if(await askDel(docs)){await dropDocs(docs.slice());draw();}},
+  wipe:async()=>{if(await askDel(docs,true)){await dropDocs(docs.slice());await clearLog();draw();}},
   fclr:()=>{flt={...flt,q:'',type:'',from:'',to:'',page:0};$('work').innerHTML='';drawDocs();$('fq').focus();},
   pgPrev:()=>{flt.page--;drawDocs();},pgNext:()=>{flt.page++;drawDocs();},
   padd:()=>{const p={id:uid(),name:T('Новий контрагент','New counterparty'),code:'',cat:'',check:false,alias:[]};parties.push(p);saveParty(p);pq='';drawTb();drawParties();const e=document.querySelector('[data-p="'+p.id+'"]');if(e){e.focus();e.select();}},
   iadd:()=>{const x={id:uid(),name:T('Новий товар','New item'),code:'',unit:''};items.push(x);itemsChanged();putAll('items',[x]);iq='';$('iq').value='';drawTb();drawItems();const e=document.querySelector('[data-i="'+x.id+'"]');if(e){e.focus();e.select();}},
   iimp:()=>$('ifile').click(),
   iclr:async()=>{if(!await box('<h2 id="askT">'+T('Очистити номенклатуру?','Clear all items?')+'</h2><p>'+T('Зникнуть товари: '+items.length+' і запам’ятані назви постачальників: '+ties.size+'. Документи лишаться.','Items: '+items.length+' and remembered suppliers’ names: '+ties.size+' will be removed. Documents stay.')+'</p>',T('Очистити','Clear'),T('Скасувати','Cancel'),true))return;const t=[...ties.keys()];ties.clear();delAll('ties',t);dropItems(items);iq='';draw();},
+  logx:logFile,logclr:async()=>{if(await box('<h2 id="askT">'+T('Очистити журнал?','Clear the journal?')+'</h2><p>'+T('Скасувати минулі збереження буде неможливо. Файли й документи лишаться.','Past saves can no longer be undone. Files and documents stay.')+'</p>',T('Очистити','Clear'),T('Скасувати','Cancel'),true)){await clearLog();draw();}},
   compare:()=>{const m=cmpM;return run(docs.filter(d=>d.ok&&d.v&&!d.runs[m]).slice(0,200),m,true);},
   setup,setupIn:()=>$('cfg').click(),
   cadd:()=>{const n=Math.max(0,...set.custom.map(c=>+c.id.slice(1)),...docs.flatMap(d=>Object.keys(d.v||{}).filter(k=>/^x\d+$/.test(k)).map(k=>+k.slice(1))))+1;set.custom.push({id:'x'+n,name:'',hint:''});saveSet();draw();const e=document.querySelectorAll('[data-cn]');e[e.length-1].focus();},
@@ -1840,7 +1927,7 @@ const ACT={
 const fail=x=>{note={bad:true,t:T('Не вдалося: ','Failed: ')+x.message};drawNote();};
 document.addEventListener('click',async e=>{
   for(const m of document.querySelectorAll('details.menu[open]'))if(!m.contains(e.target)||e.target.closest('[data-act]'))m.open=false;
-  const b=e.target.closest('[data-act],[data-view],[data-doc],[data-pg],[data-cd],[data-lang],[data-st],[data-sort],[data-sel],[data-cut],[data-skip],[data-ldel],[data-pdel],[data-idel],[data-tdel],[data-ly],[data-pf],[data-row]');if(!b||b.disabled)return;const s=b.dataset;
+  const b=e.target.closest('[data-act],[data-view],[data-doc],[data-pg],[data-cd],[data-lang],[data-st],[data-sort],[data-sel],[data-cut],[data-skip],[data-ldel],[data-pdel],[data-idel],[data-tdel],[data-lo],[data-lu],[data-ly],[data-pf],[data-row]');if(!b||b.disabled)return;const s=b.dataset;
   if(s.view){view(s.view);const n=$('nav').querySelector('[aria-current]');if(n)n.focus();}
   else if(s.lang)setLang(s.lang);
   else if(s.sel){
@@ -1854,6 +1941,8 @@ document.addEventListener('click',async e=>{
   else if(s.pg){shown=+s.pg;active='';drawScan();}
   else if(s.cut||s.skip){if(pack.busy||running)return;const x=pack.pages[+(s.cut||s.skip)];if(s.cut)x.cut=!x.cut;else x.skip=!x.skip;drawTb();drawPack();}
   else if(s.ldel){cur.lines.splice(+s.ldel,1);touched(cur);drawLines();}
+  else if(s.lo){if(!logOpen.delete(s.lo))logOpen.add(s.lo);draw();const x=document.querySelector('[data-lo="'+s.lo+'"]');if(x)x.focus();}
+  else if(s.lu){const r=log.find(x=>x.id===s.lu);if(r)try{await undo(r);}catch(x){draw();fail(x);}}
   else if(s.ly)pickItem(+s.ly,s.id);
   else if(s.idel){const x=items.find(y=>y.id===s.idel);if(x&&await box('<h2 id="askT">'+T('Прибрати товар?','Remove the item?')+'</h2><p>'+esc(x.name)+'. '+T('Назви постачальників для нього теж забудуться.','Its suppliers’ names are forgotten too.')+'</p>',T('Прибрати','Remove'),T('Скасувати','Cancel'),true)){dropItems([x]);drawTb();drawItems();}}
   else if(s.tdel){ties.delete(s.tdel);delAll('ties',[s.tdel]);drawItems();$('iq').focus();}

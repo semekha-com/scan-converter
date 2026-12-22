@@ -3,6 +3,7 @@ const VIEWS={
   docs:[()=>T('Документи','Documents'),()=>T('Модель читає реквізити, ви підтверджуєте сумнівне, файли отримують нові назви.','The model reads the details, you confirm anything doubtful, files get new names.')],
   parties:[()=>T('Контрагенти','Counterparties'),()=>T('Поповнюється сам, коли ви підтверджуєте документи. Назва звідси йде в назви файлів.','Fills itself as you confirm documents. The name given here goes into file names.')],
   items:[()=>T('Номенклатура','Items'),()=>T('Ваш список товарів і назви, під якими їх пишуть постачальники.','Your list of items and the names suppliers use for them.')],
+  log:[()=>T('Журнал','Journal'),()=>T('Що, коли й під якою назвою збережено. Збереження можна скасувати.','What was saved, when and under which name. A save can be undone.')],
   quality:[()=>T('Точність','Accuracy'),()=>T('Відповіді моделі проти того, що ви підтвердили.','The model’s answers against what you confirmed.')],
   spend:[()=>T('Витрати','Spending'),()=>T('Орієнтовно, за цінами Anthropic. Точна сума — у вашому рахунку в них.','Approximate, at Anthropic’s prices. The exact amount is on your account with them.')],
   fields:[()=>T('Поля','Fields'),()=>T('Що саме читати з документів.','What to read from the documents.')],
@@ -18,7 +19,7 @@ const btn=(a,t,c,dis,ti)=>'<button type="button" data-act="'+a+'"'+(c?' class="'
 /* ціна на кнопці; читання без ШІ безкоштовне */
 const pr=(v,m)=>isLocal(m)?'':' · ≈ '+usd(v);
 const NOTE='<div id="note" role="status" aria-live="polite"></div>';
-function drawNote(){const n=$('note');if(n)n.innerHTML=note?'<p class="note'+(note.bad?' bad':'')+'">'+esc(note.t)+(note.go?' <button type="button" data-act="goReview">'+T('Перевірити','Check them')+'</button>':'')+'</p>':'';}
+function drawNote(){const n=$('note');if(n)n.innerHTML=note?'<p class="note'+(note.bad?' bad':'')+'">'+esc(note.t)+(note.go==='log'?' <button type="button" data-view="log">'+T('Журнал','Journal')+'</button>':note.go?' <button type="button" data-act="goReview">'+T('Перевірити','Check them')+'</button>':'')+'</p>':'';}
 /* елемент у фокусі знаходимо знову після перемалювання */
 function keepFocus(root,fn){
   const a=document.activeElement,inside=a&&root.contains(a);let q='';
@@ -30,7 +31,7 @@ function shell(){
   document.documentElement.lang=lang;document.title=T('Кабінет ШІ','AI cabinet')+' — Semekha Scan Converter';
   $('skip').textContent=T('Перейти до основного вмісту','Skip to main content');$('brandS').textContent=T('Кабінет ШІ','AI cabinet');
   $('side').setAttribute('aria-label',T('Меню програми','App menu'));$('nav').setAttribute('aria-label',T('Розділи','Sections'));
-  $('nav').innerHTML='<div class="nh">'+T('Робота','Work')+'</div>'+['docs','parties','items','quality','spend'].map(nav).join('')+'<div class="nh">'+T('Налаштування','Settings')+'</div>'+['fields','names','bas','connect'].map(nav).join('')+'<div class="nh">'+T('Інше','Other')+'</div><a href="index.html">'+T('← Конвертер без ШІ','← Converter without AI')+'</a>';
+  $('nav').innerHTML='<div class="nh">'+T('Робота','Work')+'</div>'+['docs','parties','items','log','quality','spend'].map(nav).join('')+'<div class="nh">'+T('Налаштування','Settings')+'</div>'+['fields','names','bas','connect'].map(nav).join('')+'<div class="nh">'+T('Інше','Other')+'</div><a href="index.html">'+T('← Конвертер без ШІ','← Converter without AI')+'</a>';
   $('meta').textContent=T('Сторінки документів надсилаються моделі лише після вашої згоди.','Document pages go to the model only after you agree.');
   document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lang===lang)));
   if(curView==='review'){$('vt').textContent=cur?cur.name:'';$('vd').textContent=T('Звірте поля зі сканом і підтвердьте.','Compare the fields with the scan and confirm.');}
@@ -41,7 +42,7 @@ function view(v,keepNote){if(v!=='split')closePack();if(v!=='review')dropImgs();
 function draw(){
   drawTb();
   if(curView==='docs')drawDocs();else if(curView==='review')drawReview();else if(curView==='split'){$('work').innerHTML=NOTE+'<div id="pack"></div>';drawPack();}
-  else{$('work').innerHTML=NOTE+({parties:vParties,items:vItems,quality:vQuality,fields:vFields,names:vNames,bas:vBas,spend:vSpend,connect:vConnect})[curView]();if(curView==='connect')drawUsage();}
+  else{$('work').innerHTML=NOTE+({parties:vParties,items:vItems,log:vLog,quality:vQuality,fields:vFields,names:vNames,bas:vBas,spend:vSpend,connect:vConnect})[curView]();if(curView==='connect')drawUsage();}
   drawNote();
 }
 /* часті зміни під час читання малюємо не частіше ніж 8 разів на секунду */
@@ -63,7 +64,7 @@ const exportMenu=dis=>dis?'':menu(T('Вивантажити','Export'),btn('xlsx
 const stopBtn=()=>btn('stop',T('Зупинити','Stop')+(prog&&prog.of>1?' · '+prog.n+T(' з ',' of ')+prog.of:''),'dang',false,'Esc');
 const back=()=>btn('list',T('← До списку','← To the list'));
 function drawTb(){
-  const t=$('tb'),h=curView==='docs'?tbDocs():curView==='review'?tbReview():curView==='split'?tbSplit():curView==='parties'?tbParties():curView==='items'?tbItems():curView==='quality'&&running?stopBtn():'';
+  const t=$('tb'),h=curView==='docs'?tbDocs():curView==='review'?tbReview():curView==='split'?tbSplit():curView==='parties'?tbParties():curView==='items'?tbItems():curView==='log'?tbLog():curView==='quality'&&running?stopBtn():'';
   t.hidden=!h;if(t.querySelector('details[open]')||t.contains(document.activeElement)&&/INPUT|SELECT/.test(document.activeElement.tagName))return;
   keepFocus(t,()=>{t.innerHTML=h;});
 }
