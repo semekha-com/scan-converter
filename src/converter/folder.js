@@ -146,22 +146,29 @@ async function findPdf(dirs,s){
     }catch(e){it.state='err';it.note=e.message||String(e);}
   }
 }
+/* звірка запису: файл на диску має той самий розмір */
+async function putBlob(dir,name,blob){
+  const fh=await dir.getFileHandle(name,{create:true}),w=await fh.createWritable();await w.write(blob);await w.close();
+  if((await fh.getFile()).size!==blob.size)throw new Error(T('файл «'+name+'» записано не повністю','the file “'+name+'” was not written completely'));
+}
 $('conv').onclick=async()=>{
   if(busy)return;const todo=items.filter(i=>TODO.has(i.state));if(!todo.length)return;
   busy=true;stopFlag=false;lock(true);
-  const s=S(),a=items.act,zip=rootH?null:(await lib('jszip'),new JSZip());let made=0,bytes=0,inBytes=0;
+  const s=S(),a=items.act,zip=rootH?null:(await lib('jszip'),new JSZip());let made=0,bytes=0,inBytes=0,want=0,shown=0;const written=new Map();
   for(let k=0;k<todo.length;k++){
     const it=todo[k];if(stopFlag){it.state='stop';continue;}
     msg((a==='pdf'?T('Створюю ','Creating '):T('Конвертую ','Converting '))+(k+1)+T(' з ',' of ')+todo.length+': '+path(it));bar(k/todo.length);
     try{
       if(a==='pdf'){
-        const srcs=[];for(const f of it.files)srcs.push(await makeSrc(await f.get()));
+        const srcs=[];let r,list;
+        try{
+        for(const f of it.files)srcs.push(await addSrc(await f.get()));
         it.inB=srcs.reduce((x,sr)=>x+sr.size,0);inBytes+=it.inB;
-        const list=[];srcs.forEach(sr=>{for(let i=0;i<sr.n;i++)list.push({src:sr,idx:i,rot:0});});
-        const r=await makePdf(list,stem(it.name),i=>{bar((k+(i+1)/list.length)/todo.length);msg(T('Створюю ','Creating ')+(k+1)+T(' з ',' of ')+todo.length+': '+path(it)+T(' — сторінка ',' — page ')+(i+1)+T(' з ',' of ')+list.length);},()=>stopFlag);
-        srcs.forEach(freeSrc);
+        list=[];srcs.forEach(sr=>{for(let i=0;i<sr.n;i++)list.push({src:sr,idx:i,rot:0});});
+        r=await makePdf(list,stem(it.name),i=>{bar((k+(i+1)/list.length)/todo.length);msg(T('Створюю ','Creating ')+(k+1)+T(' з ',' of ')+todo.length+': '+path(it)+T(' — сторінка ',' — page ')+(i+1)+T(' з ',' of ')+list.length);},()=>stopFlag);
+        }finally{srcs.forEach(dropSrc);}
         const blob=new Blob([r.bytes],{type:'application/pdf'});
-        if(rootH){const fh=await it.dir.h.getFileHandle(it.name,{create:true}),w=await fh.createWritable();await w.write(blob);await w.close();}
+        if(rootH)await putBlob(it.dir.h,it.name,blob);
         else zip.file((it.rel?it.rel+'/':'')+it.name,blob);
         it.pages=list.length;it.state='ok';it.note=kb(it.inB)+' → '+kb(r.bytes.length)+' · '+r.info;it.outB=r.bytes.length;made++;bytes+=r.bytes.length;
       }else{
@@ -170,25 +177,29 @@ $('conv').onclick=async()=>{
         let target=null;
         if(rootH)target=s.sub?await it.dir.h.getDirectoryHandle(s.sub,{create:true}):it.dir.h;
         it.made=0;
-        const n=await convert(file,it.kind,s.dpi,s.q,i=>!only||!only.has(i+1),async(i,n,blob,w,h,x)=>{
+        const {n,bad}=await convert(file,it.kind,s.dpi,s.q,i=>!only||!only.has(i+1),async(i,n,blob,w,h,x)=>{
           const nm=tplName({'назва':it.out,N:pad(i,n),'дата':today(),'папка':dirName(it.dir)})+'.'+x;
-          if(rootH){const fh=await target.getFileHandle(nm,{create:true}),w=await fh.createWritable();await w.write(blob);await w.close();}
+          const key=((it.rel?it.rel+'/':'')+nm).toLowerCase(),own=written.get(key);
+          if(own)throw new Error(T('назва «'+nm+'» уже зайнята файлом «'+own+'». Додайте {назва} у шаблон назви','the name “'+nm+'” is already taken by “'+own+'”. Add {name} to the name template'));
+          written.set(key,it.name);
+          if(rootH)await putBlob(target,nm,blob);
           else zip.file((it.rel?it.rel+'/':'')+(s.sub?s.sub+'/':'')+nm,blob);
           it.made++;made++;bytes+=blob.size;it.outB+=blob.size;
           msg(T('Конвертую ','Converting ')+(k+1)+T(' з ',' of ')+todo.length+': '+path(it)+T(' — сторінка ',' — page ')+(i+1)+T(' з ',' of ')+n);
           bar((k+(i+1)/n)/todo.length);
         },()=>stopFlag,s.fmt);
-        it.pages=n;
-        if(stopFlag&&it.made<n-(only?only.size:0)){it.state='stop';it.note=T('зроблено файлів: ','files done: ')+it.made;}
+        it.pages=n;const need=n-(only?[...only].filter(p=>p<=n).length:0);want+=stopFlag?it.made:need;
+        if(stopFlag&&it.made+bad.length<need){it.state='stop';it.note=T('зроблено файлів: ','files done: ')+it.made;}
+        else if(it.made<need){it.state='err';it.note=T('не вийшли ','failed: ')+badPages(bad)+T('; записано ','; written ')+it.made+T(' з ',' of ')+need;}
         else{it.state='ok';it.note=T('створено файлів: ','files created: ')+it.made+' · '+kb(it.inB)+' → '+kb(it.outB);}
       }
     }catch(e){if(e.message==='зупинено'){it.state='stop';it.note='';}else{it.state='err';it.note=e.message||String(e);}}
-    draw();
+    if(Date.now()-shown>250){draw();shown=Date.now();}
   }
-  bar(1);
+  bar(1);draw();
   const er=items.filter(i=>i.state==='err').length,unit=a==='pdf'?'PDF':({jpg:'JPEG',png:'PNG',auto:'JPEG/PNG'})[s.fmt];
   const ba=made?T(' Оригінали ',' Originals ')+kb(inBytes)+T(' → результат ',' → result ')+kb(bytes)+' ('+(bytes<=inBytes?'−'+Math.round(100-bytes/inBytes*100)+'%':'+'+Math.round(bytes/inBytes*100-100)+'%')+').':'';
-  let fin=(stopFlag?T('Зупинено. ','Stopped. '):T('Готово: ','Done: '))+T('створено ','created ')+made+' '+unit+'.'+ba+(er?T(' Помилок: ',' Errors: ')+er+T(' — див. таблицю.',' — see the table.'):'')+(stopFlag?T(' Наступний пошук продовжить з того ж місця.',' The next search continues from the same place.'):'');
+  let fin=(stopFlag?T('Зупинено. ','Stopped. '):T('Готово: ','Done: '))+T('створено ','created ')+made+' '+unit+'.'+(a==='jpg'&&want?T(' Звірка: сторінок '+made+' з '+want+'.',' Checked: '+made+' of '+want+' pages.'):'')+ba+(er?T(' Помилок: ',' Errors: ')+er+T(' — див. таблицю.',' — see the table.'):'')+(stopFlag?T(' Наступний пошук продовжить з того ж місця.',' The next search continues from the same place.'):'');
   if(zip&&made){
     msg(T('Збираю ZIP-архів…','Building the ZIP archive…'));
     const ok=await save((a==='pdf'?'pdf_':T('сторінки_','pages_'))+rootName+'.zip',await zip.generateAsync({type:'blob'}));
@@ -229,12 +240,12 @@ $('s-auto').addEventListener('change',()=>{
 });
 $('csv').onclick=async()=>{
   const pdf=items.act==='pdf';
-  const rows=[lang==='en'?['Folder','File','Sources','Pages','Status','Note','Original, KB','Result, KB']:['Папка','Файл','Джерела','Сторінок','Стан','Примітка','Оригінал, КБ','Результат, КБ']]
-    .concat(items.map(i=>[i.rel||'.',i.name,pdf?i.files.map(f=>f.name).join(', '):'',i.pages??'',LABELS[lang][i.state],i.note,KBn(i.inB),KBn(i.outB)]));
+  const rows=[lang==='en'?['Folder','File','Sources','Pages','Created','Status','Note','Original, KB','Result, KB']:['Папка','Файл','Джерела','Сторінок','Створено','Стан','Примітка','Оригінал, КБ','Результат, КБ']]
+    .concat(items.map(i=>[i.rel||'.',i.name,pdf?i.files.map(f=>f.name).join(', '):'',i.pages??'',pdf?(i.state==='ok'?i.pages:''):i.made||'',LABELS[lang][i.state],i.note,KBn(i.inB),KBn(i.outB)]));
   const tIn=items.reduce((a,i)=>a+(i.inB||0),0),tOut=items.reduce((a,i)=>a+(i.outB||0),0),c={};items.forEach(i=>c[i.state]=(c[i.state]||0)+1);
   const sum=[[T('Показник','Metric'),T('Значення','Value')],[T('Папка','Folder'),rootName],[T('Дія','Action'),pdf?T('Папка → PDF','Folder → PDF'):T('Папка → сторінки','Folder → pages')],[T('Дата','Date'),fmt(Date.now())],[T('Усього файлів','Total files'),items.length]]
     .concat(Object.entries(c).map(([k,v])=>[LABELS[lang][k],v])).concat([[T('Оригінали (оброблені), КБ','Originals (processed), KB'),KBn(tIn)],[T('Результат, КБ','Result, KB'),KBn(tOut)],[T('Програма','App'),'Semekha Scan Converter '+VER]]);
-  save(T('звіт_','report_')+rootName+'_'+today()+'.xlsx',await xlsx([{name:T('Файли','Files'),w:[28,44,40,10,24,44,14,14],rows},{name:T('Підсумок','Summary'),w:[30,40],rows:sum}]));
+  save(T('звіт_','report_')+rootName+'_'+today()+'.xlsx',await xlsx([{name:T('Файли','Files'),w:[28,44,40,10,10,24,44,14,14],rows},{name:T('Підсумок','Summary'),w:[30,40],rows:sum}]));
 };
 const path=i=>(i.rel?i.rel+'/':'')+i.name;
 function msg(t){$('msg').textContent=t;}

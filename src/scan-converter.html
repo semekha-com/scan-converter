@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   Semekha Scan Converter — зображення та PDF в обидва боки
-  Версія 1.5 · реліз 21.12.2026
+  Версія 1.6 · реліз 22.12.2026
 
   Copyright 2026 Oleksandr Semekha
   Розроблено за допомогою штучного інтелекту (Claude, Anthropic).
@@ -364,6 +364,7 @@ kbd{font:12px "IBM Plex Sans",system-ui;border:1px solid var(--line);border-bott
 <div><h3>Сервіс</h3><ul><li>Історія роботи й експорт в Excel</li><li>Налаштування запам'ятовуються; файл налаштувань для колег</li><li>Працює без інтернету, файли нікуди не надсилаються</li><li>Українська та англійська мова інтерфейсу</li></ul></div>
 </div></div>
 <div class="card"><h2>Що нового</h2><ul class="log">
+<li><b>1.6</b> — обробка у фоні: сторінка не зависає навіть на сотнях аркушів і працює у прихованій вкладці; звірка сторінок після кожного запуску; одна пошкоджена сторінка не зупиняє решту файлу.</li>
 <li><b>1.5</b> — чіткіша темна тема й перемикач теми, зручніше на телефоні та з клавіатури, підтвердження перед очищенням, мережу заборонено в самій сторінці.</li>
 <li><b>1.4</b> — нова назва Semekha Scan Converter в обох мовах, метаданих PDF, звітах Excel і назвах файлів.</li>
 <li><b>1.3</b> — англійська мова інтерфейсу.</li>
@@ -405,6 +406,15 @@ kbd{font:12px "IBM Plex Sans",system-ui;border:1px solid var(--line);border-bott
 </div>
 
 <script type="application/json" id="libs">{}</script>
+<!-- код фонового потоку: ті самі модулі, що й на сторінці -->
+<script type="text/plain" id="wsrc">
+/*@file shared/image.js*/
+/*@file shared/geom.js*/
+/*@file shared/pages.js*/
+/*@file converter/pixels.js*/
+/*@file converter/engine.js*/
+/*@file converter/worker.js*/
+</script>
 <script>
 {
 /*@file converter/base.js*/
@@ -418,20 +428,23 @@ kbd{font:12px "IBM Plex Sans",system-ui;border:1px solid var(--line);border-bott
 /*@file converter/libs-2.js*/
 /* ================= спільне ================= */
 /*@file shared/util.js*/
+/*@file shared/image.js*/
 /* ================= мінімальний запис .xlsx ================= */
 /*@file shared/xlsx.js*/
 /*@file converter/xlsx.js*/
 /* ================= геометрія: обрізання й вирівнювання ================= */
 /*@file shared/geom.js*/
-/*@file converter/geom.js*/
-/*@file converter/tones.js*/
+/*@file converter/pixels.js*/
+/*@file converter/tones-ui.js*/
 /*@file converter/preview.js*/
 /*@file converter/settings.js*/
 /*@file converter/history.js*/
 /*@file converter/views.js*/
-/*@file converter/split.js*/
-/* ================= PDF: джерела, кодування, складання ================= */
 /*@file shared/pages.js*/
+/*@file converter/engine.js*/
+/*@file converter/run.js*/
+/*@file converter/split.js*/
+/* ================= PDF: кодування, складання ================= */
 /*@file converter/pdf.js*/
 /*@file converter/folder.js*/
 /*@file converter/split-files.js*/

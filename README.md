@@ -94,7 +94,7 @@ This is about the converter, `index.html`. The AI cabinet does send page images 
 
 ## Build from source
 
-The converter is a single HTML file, and so is the AI cabinet (`src/ai.html`), which reuses code marked `/*@shared …*/` in the converter's source. The build takes `src/scan-converter.html` and embeds the libraries (gzip + base64) and the font, so the result works fully offline. The source file does not work without the build.
+Each built page is a single HTML file. The build takes `src/scan-converter.html` and `src/ai.html`, puts the modules in place of the `/*@file …*/` lines and embeds the libraries (gzip + base64) and the font, so the result works fully offline. The source file does not work without the build.
 
 ```bash
 npm install
@@ -103,7 +103,7 @@ npm run build      # → index.html and ai.html (~1.1 MB each)
 
 ### Tests
 
-End-to-end tests run the built `index.html` in Chromium, Firefox and WebKit: both languages, splitting, merging, whole folders with direct writing, auto-repeat, and a check that the page makes no external requests. The AI cabinet is tested against a stand-in for the model, without a key or real requests.
+End-to-end tests run the built `index.html` in Chromium, Firefox and WebKit: both languages, splitting, merging, whole folders with direct writing, auto-repeat, difficult scans (`tests/e2e/fixtures`), 500 pages, equal results with and without background threads, and a check that the page makes no external requests. The AI cabinet is tested against a stand-in for the model, without a key or real requests.
 
 ```bash
 npm install
@@ -119,7 +119,9 @@ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/repo -w /repo
 ```
 
 ```
-src/scan-converter.html   converter source
+src/scan-converter.html   converter: markup and the list of its modules
+src/converter/            converter modules (engine.js and pixels.js also run in the background thread)
+src/shared/               styles and code used by both pages
 src/ai.html, src/ai/      AI cabinet source
 build.mjs                 build script (embeds libraries, font and their licences)
 index.html                built app — served by GitHub Pages, also the offline download

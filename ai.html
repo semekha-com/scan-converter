@@ -253,19 +253,44 @@ const T=(uk,en)=>lang==='en'?en:uk;
 const GLB={utif:'UTIF',jszip:'JSZip',pdf:'pdfjsLib',pdfw:'pdfjsWorker',pdflib:'PDFLib'};
 let EMB={};try{EMB=JSON.parse($('libs').textContent||'{}');}catch(e){}
 const offline=Object.keys(GLB).every(k=>EMB[k])&&typeof DecompressionStream!=='undefined';
+async function libText(n){
+  if(typeof DecompressionStream==='undefined')throw new Error(T('браузер застарілий, оновіть його','this browser is too old, please update it'));
+  const bin=Uint8Array.from(atob(EMB[n]||''),c=>c.charCodeAt(0));
+  return new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+}
 const libP={};
 function lib(n){
   if(window[GLB[n]])return Promise.resolve();
   if(!libP[n])libP[n]=(async()=>{
-    if(typeof DecompressionStream==='undefined')throw new Error(T('браузер застарілий, оновіть його','this browser is too old, please update it'));
-    const bin=Uint8Array.from(atob(EMB[n]||''),c=>c.charCodeAt(0));
-    const txt=await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    const txt=await libText(n);
     const s=document.createElement('script');s.textContent=txt;document.head.appendChild(s);
     if(!window[GLB[n]])throw new Error(T('не вдалося відкрити вбудовану бібліотеку','could not open a built-in library'));
   })().catch(e=>{delete libP[n];throw e;});
   return libP[n];
 }
-async function pdfjs(){await lib('pdf');await lib('pdfw');}
+/* фоновий потік із тексту; null, якщо браузер його не дозволяє */
+function blobWorker(parts){return new Promise(ok=>{
+  let w=null;const bad=()=>{clearTimeout(t);if(w)w.terminate();ok(null);},t=setTimeout(bad,8000);
+  try{w=new Worker(URL.createObjectURL(new Blob([...parts,'\n;postMessage("up");'],{type:'text/javascript'})));}catch(e){bad();return;}
+  w.onerror=e=>{e.preventDefault();bad();};
+  w.onmessage=e=>{if(e.data!=='up')return;clearTimeout(t);w.onerror=w.onmessage=null;ok(w);};
+});}
+/* PDF розбирається у фоновому потоці, малюється на сторінці */
+let pdfWk=null,pdfP=null;
+function pdfjs(){
+  if(!pdfP)pdfP=(async()=>{
+    await lib('pdf');
+    const w=await blobWorker([await libText('pdfw')]);
+    if(w)pdfWk=new pdfjsLib.PDFWorker({port:w});else await lib('pdfw');
+  })().catch(e=>{pdfP=null;throw e;});
+  return pdfP;
+}
+/* pdf.js малює покадрово, а у прихованій вкладці кадрів немає: тоді продовжуємо без них */
+{const raf=window.requestAnimationFrame.bind(window);
+window.requestAnimationFrame=f=>{
+  let done=false;const go=()=>{if(done)return;done=true;document.removeEventListener('visibilitychange',hid);f(performance.now());},hid=()=>{if(document.hidden)tick().then(go);};
+  document.addEventListener('visibilitychange',hid);hid();return raf(go);
+};}
 async function save(name,data){
   if(inClaude){
     if(!dl)return false;
@@ -274,14 +299,12 @@ async function save(name,data){
   const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=name;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);return true;
 }
-const ext=n=>{const m=/\.(tiff?|pdf)$/i.exec(n);return m?(m[1].toLowerCase()==='pdf'?'pdf':'tif'):null;};
-const kindOf=n=>ext(n)||(/\.(jpe?g|png|webp|bmp|gif)$/i.test(n)?'img':null);
 const stem=n=>n.replace(/\.[^.]+$/,'');
-const tick=()=>new Promise(r=>setTimeout(r,0));
+/* віддати керування сторінці; на відміну від setTimeout, не сповільнюється у прихованій вкладці */
+const tick=(()=>{const c=new MessageChannel(),q=[];c.port1.onmessage=()=>{const f=q.shift();if(f)f();};return()=>new Promise(r=>{q.push(r);c.port2.postMessage(0);});})();
 const kb=b=>b>=1048576?(lang==='en'?(b/1048576).toFixed(1)+' MB':(b/1048576).toFixed(1).replace('.',',')+' МБ'):Math.max(1,Math.round(b/1024))+T(' КБ',' KB');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-const toBlob=(cv,q)=>new Promise(r=>cv.toBlob(r,'image/jpeg',q));
 const pad=(i,n)=>String(i+1).padStart(n>99?3:n>9?2:1,'0');
 const coll=new Intl.Collator('uk',{numeric:true,sensitivity:'base'});
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -289,20 +312,31 @@ const pl=(n,a,b,c)=>{const m=n%10,h=n%100;return n+' '+(m===1&&h!==11?a:m>=2&&m<
 const enPl=(n,a,b)=>n+' '+(n===1?a:(b||a+'s'));
 const nParts=n=>T(pl(n,'частина','частини','частин'),enPl(n,'part'));
 const safeName=s=>s.replace(/[\\/:*?"<>|]/g,'').trim();
-async function openPdf(file){await pdfjs();return pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;}
-function canvas(w,h){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const cx=cv.getContext('2d',{willReadFrequently:true});cx.fillStyle='#fff';cx.fillRect(0,0,w,h);return [cv,cx];}
+async function openPdf(file){await pdfjs();return pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,worker:pdfWk||undefined}).promise;}
+/* полотна й TIFF: працює і на сторінці, і у фоновому потоці */
+const ext=n=>{const m=/\.(tiff?|pdf)$/i.exec(n);return m?(m[1].toLowerCase()==='pdf'?'pdf':'tif'):null;};
+const kindOf=n=>ext(n)||(/\.(jpe?g|png|webp|bmp|gif)$/i.test(n)?'img':null);
+const newCanvas=(w,h)=>{if(typeof document==='undefined')return new OffscreenCanvas(w,h);const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
+const blobOf=(cv,type,q)=>cv.convertToBlob?cv.convertToBlob({type,quality:q}):new Promise((r,no)=>cv.toBlob(b=>b?r(b):no(new Error(T('сторінка завелика для цього браузера','the page is too large for this browser'))),type,q));
+const toBlob=(cv,q)=>blobOf(cv,'image/jpeg',q);
+function canvas(w,h){const cv=newCanvas(w,h),cx=cv.getContext('2d',{willReadFrequently:true});cx.fillStyle='#fff';cx.fillRect(0,0,w,h);return [cv,cx];}
 function tiffDpi(d){let s=d.t282?+d.t282[0]:0;if(d.t296&&d.t296[0]==3)s*=2.54;return s>=50?s:0;}
+/* обірваний файл: UTIF мовчки намалював би порожню або зіпсовану сторінку */
+function tiffWhole(buf,d){
+  const at=d.t273||d.t324,len=d.t279||d.t325;if(!at)return;
+  for(let i=0;i<at.length;i++)if(+at[i]>=buf.byteLength||len&&+at[i]+ +len[i]>buf.byteLength+64)throw new Error(T('файл обірваний, даних сторінки немає','the file is cut short, the page data is missing'));
+}
 function tiffCanvas(buf,d,ifds,dpi){
+  tiffWhole(buf,d);
   UTIF.decodeImage(buf,d,ifds);
   const rgba=UTIF.toRGBA8(d),W=d.width,H=d.height,src=tiffDpi(d)||300;
   const k=Math.min(1,dpi/src),w=Math.max(1,Math.round(W*k)),h=Math.max(1,Math.round(H*k));
-  const tmp=document.createElement('canvas');tmp.width=W;tmp.height=H;
+  const tmp=newCanvas(W,H);
   tmp.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer,rgba.byteOffset,rgba.length),W,H),0,0);
   const [cv,cx]=canvas(w,h);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';cx.drawImage(tmp,0,0,w,h);
   d.data=null;tmp.width=tmp.height=0;return cv;
 }
 const isBilevel=d=>d&&d.t258&&+d.t258[0]===1;
-
 const colL=i=>{let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26;}return s;};
 const xe=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'');
 async function xlsx(sheets){

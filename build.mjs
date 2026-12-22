@@ -6,6 +6,7 @@
 //   npm install && npm run build
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { Script } from 'node:vm';
 
 const M = 'node_modules/';
 const LIBS = {
@@ -28,6 +29,10 @@ const ver = (p) => JSON.parse(text(M + p + '/package.json')).version;
 // a line with the marker is replaced by the file, which ends with its own line break
 const page = (p) => text('src/' + p).replace(/\/\*@file ([\w./-]+)\*\/\n/g, (_, f) => text('src/' + f));
 const pages = { 'index.html': page('scan-converter.html'), 'ai.html': page('ai.html') };
+
+// a slip in a module must stop the build, not the page
+for (const [name, src] of Object.entries(pages))
+  for (const m of src.matchAll(/<script(?: type="text\/plain" id="wsrc")?>\n([\s\S]*?)<\/script>/g)) new Script(m[1], { filename: name });
 
 // 1. libraries
 const emb = {};

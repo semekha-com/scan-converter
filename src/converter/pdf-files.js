@@ -5,28 +5,32 @@ async function addPdfFiles(files){
   if(!list.length){$('pmsg').textContent=T('Потрібні файли PDF, JPEG, PNG або TIFF.','PDF, JPEG, PNG or TIFF files are needed.');return;}
   if(!pItems.length)$('p-name').value=stem(list[0].name);
   clearPreview('pdf-files');
+  let shown=0;
   for(const f of list){
-    let s;try{$('pmsg').textContent=T('Читаю ','Reading ')+f.name+'…';s=await makeSrc(f);}
+    let s;try{$('pmsg').textContent=T('Читаю ','Reading ')+f.name+'…';s=await addSrc(f);}
     catch(e){$('pmsg').textContent=T('Не вдалося прочитати «'+f.name+'»: ','Could not read “'+f.name+'”: ')+(e.message||e);continue;}
     pSrc.push(s);for(let i=0;i<s.n;i++)pItems.push({key:s.id+'_'+i,src:s,idx:i,rot:0,thumb:null});
-    drawPages();
+    if(Date.now()-shown>300){drawPages();shown=Date.now();}
   }
   $('pmsg').textContent='';drawPages();thumbs();estimateSoon();
 }
 async function thumbs(){
   for(const it of pItems){
     if(!pItems.includes(it)||it.thumb!==null||it.busy)continue;it.busy=true;
-    try{const {cv}=await renderItem({...it,rot:0},28);it.thumb=cv.toDataURL('image/jpeg',0.7);
-      if(!pvByView['pdf-files']){const r=await renderItem({...it,rot:0},110);if(pItems.includes(it))setPreview(r.cv,'pdf-files');}
+    try{
+      const pic=await pageImage(it,28),[c,x]=canvas(pic.width,pic.height);x.drawImage(pic,0,0);if(pic.close)pic.close();it.thumb=c.toDataURL('image/jpeg',0.7);
+      if(!pvByView['pdf-files']){const big=await pageImage(it,110);if(pItems.includes(it))setPreview(big,'pdf-files');}
     }catch(e){it.thumb='';}
-    it.busy=false;drawPages();await tick();
+    it.busy=false;drawThumb(it);await tick();
   }
 }
+const thumbImg=it=>it.thumb?`<img src="${it.thumb}" alt="" style="transform:rotate(${it.rot*90}deg)">`:'';
+function drawThumb(it){const c=$('pages').children[pItems.indexOf(it)];if(c)c.querySelector('.th').insertAdjacentHTML('beforeend',thumbImg(it));}
 const KN={pdf:'PDF',tif:'TIFF',img:'IMG'};
 function drawPages(){
   const ae=document.activeElement,keep=ae&&$('pages').contains(ae)&&ae.dataset.a?{a:ae.dataset.a,i:ae.dataset.i}:null;
   const lastIdx=pItems.length-1;
-  $('pages').innerHTML=pItems.map((it,i)=>`<div class="pc"><div class="th"><i>${i+1}</i><em>${KN[it.src.kind]}</em>${it.thumb?`<img src="${it.thumb}" alt="" style="transform:rotate(${it.rot*90}deg)">`:''}</div><p class="cap">${esc(it.src.name)}${it.src.n>1?T(' · с.',' · p.')+(it.idx+1):''}</p><div class="bt"><button type="button" data-a="l" data-i="${i}"${i===0?' disabled':''} title="${T('Раніше','Earlier')}" aria-label="${T('Перемістити раніше','Move earlier')}">←</button><button type="button" data-a="r" data-i="${i}"${i===lastIdx?' disabled':''} title="${T('Пізніше','Later')}" aria-label="${T('Перемістити пізніше','Move later')}">→</button><button type="button" data-a="o" data-i="${i}" title="${T('Повернути на 90°','Rotate 90°')}" aria-label="${T('Повернути на 90°','Rotate 90°')}">⟳</button><button type="button" data-a="x" data-i="${i}" title="${T('Видалити','Delete')}" aria-label="${T('Видалити сторінку','Delete page')}">✕</button></div></div>`).join('');
+  $('pages').innerHTML=pItems.map((it,i)=>`<div class="pc"><div class="th"><i>${i+1}</i><em>${KN[it.src.kind]}</em>${thumbImg(it)}</div><p class="cap">${esc(it.src.name)}${it.src.n>1?T(' · с.',' · p.')+(it.idx+1):''}</p><div class="bt"><button type="button" data-a="l" data-i="${i}"${i===0?' disabled':''} title="${T('Раніше','Earlier')}" aria-label="${T('Перемістити раніше','Move earlier')}">←</button><button type="button" data-a="r" data-i="${i}"${i===lastIdx?' disabled':''} title="${T('Пізніше','Later')}" aria-label="${T('Перемістити пізніше','Move later')}">→</button><button type="button" data-a="o" data-i="${i}" title="${T('Повернути на 90°','Rotate 90°')}" aria-label="${T('Повернути на 90°','Rotate 90°')}">⟳</button><button type="button" data-a="x" data-i="${i}" title="${T('Видалити','Delete')}" aria-label="${T('Видалити сторінку','Delete page')}">✕</button></div></div>`).join('');
   if(keep){const el=$('pages').querySelector(`button[data-i="${keep.i}"][data-a="${keep.a}"]:not(:disabled)`);if(el)el.focus();}
   const n=pItems.length;
   $('pinfo').textContent=n?T('Сторінок: '+n+' з '+pl(pSrc.length,'файлу','файлів','файлів')+'. Порядок, поворот і видалення — кнопками під сторінками.','Pages: '+n+' from '+enPl(pSrc.length,'file')+'. Reorder, rotate and delete with the buttons under each page.'):'';
@@ -51,7 +55,7 @@ $('pages').addEventListener('click',e=>{
   estimateSoon();
 });
 $('psort').onclick=()=>{if(pBusy)return;pItems.sort((a,b)=>coll.compare(a.src.name,b.src.name)||a.idx-b.idx);drawPages();estimateSoon();};
-function clearPdf(){clearTimeout(estT);estTok++;estPending=false;pSrc.forEach(freeSrc);pSrc=[];pItems=[];$('pmsg').textContent='';$('pprog').hidden=true;$('pprog').firstElementChild.style.width='0%';$('pprog').setAttribute('aria-valuenow','0');clearPreview('pdf-files');drawPages();}
+function clearPdf(){clearTimeout(estT);estTok++;estPending=false;pSrc.forEach(dropSrc);pSrc=[];pItems=[];$('pmsg').textContent='';$('pprog').hidden=true;$('pprog').firstElementChild.style.width='0%';$('pprog').setAttribute('aria-valuenow','0');clearPreview('pdf-files');drawPages();}
 $('pclr').onclick=()=>{if(!pBusy&&pItems.length)armConfirm($('pclr'),'Очистити','Clear','Точно очистити?','Confirm clear?',clearPdf);};
 $('p-add').onclick=()=>$('pfile').click();
 
@@ -108,14 +112,15 @@ $('pmake').onclick=async()=>{
     if(sp==='mb'){
       let mode=pm();if(mode==='size')mode='qual';
       const dpi=+$('p-dpi').value,q=+$('p-q').value/100,lim=+$('p-smb').value*1048576,enc=new Map();
-      for(let i=0;i<n;i++){if(pStop)throw new Error('зупинено');pmsg(T('Готую сторінки: ','Preparing pages: ')+(i+1)+T(' з ',' of ')+n);pr(i/n*0.6);enc.set(pItems[i],await encodeItem(pItems[i],mode,dpi,q,e));await tick();}
+      let i=-1;
+      for await(const o of ahead(n,k=>encodeItem(pItems[k],mode,dpi,q,e))){i++;if(pStop)throw new Error('зупинено');pmsg(T('Готую сторінки: ','Preparing pages: ')+(i+1)+T(' з ',' of ')+n);pr(i/n*0.6);enc.set(pItems[i],o);await tick();}
       const groups=[];let cur=[],sz=4000;
       for(const it of pItems){const s=(enc.get(it).size||0)+OVER;if(cur.length&&sz+s>lim*0.97){groups.push(cur);cur=[];sz=4000;}cur.push(it);sz+=s;}
       if(cur.length)groups.push(cur);
       for(let g=0;g<groups.length;g++){
         const t=groups.length>1?base+'_'+String(g+1).padStart(String(groups.length).length,'0'):base;
         const bytes=await buildPdf(groups[g],mode,dpi,q,e,t,i=>{pr(0.6+0.4*(g+i/groups[g].length)/groups.length);pmsg(T('Складаю частину ','Building part ')+(g+1)+T(' з ',' of ')+groups.length);},stop,enc);
-        outs.push({name:t+'.pdf',bytes});
+        await checkPdf(bytes,groups[g].length);outs.push({name:t+'.pdf',bytes});
       }
       info=(mode==='keep'?T('без втрат','lossless'):dpi+' dpi')+T(', частини до ',', parts up to ')+kb(lim);
       if(outs.some(o=>o.bytes.length>lim))info+=T(' (окремі сторінки більші за ліміт)',' (some pages are larger than the limit)');
@@ -133,7 +138,7 @@ $('pmake').onclick=async()=>{
     else{await lib('jszip');const z=new JSZip();outs.forEach(o=>z.file(o.name,o.bytes));fname=base+T('_частини.zip','_parts.zip');ok=await save(fname,await z.generateAsync({type:'blob'}));}
     const inT=[...new Set(pItems.map(i=>i.src))].reduce((a,x)=>a+x.size,0);
     const desc=(outs.length>1?outs.length+T(' PDF у ',' PDFs in ')+fname:fname)+' · '+T(n+' стор. · ',enPl(n,'page')+' · ')+kb(inT)+' → '+kb(total)+' ('+info+')';
-    pmsg((ok?T('Готово: ','Done: '):T('Створено, але не збережено: ','Created but not saved: '))+desc+'.');
+    pmsg((ok?T('Готово, звірено сторінок '+n+': ','Done, '+enPl(n,'page')+' checked: '):T('Створено, але не збережено: ','Created but not saved: '))+desc+'.');
     const nf=[...new Set(pItems.map(i=>i.src.name))].length;
     if(ok)hist('Зібрано PDF',desc+T(' з '+pl(nf,'файлу','файлів','файлів'),' from '+enPl(nf,'file'))+(pm()==='keep'?'':enhText()));
   }catch(err){pmsg(err.message==='зупинено'?T('Зупинено.','Stopped.'):T('Помилка: ','Error: ')+(err.message||err));}

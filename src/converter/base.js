@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-const VER='1.5',REL='21.12.2026';
+const VER='1.6',REL='22.12.2026';
 const direct=('showDirectoryPicker' in window)&&window.self===window.top;
 const inClaude=!!(window.claude&&window.claude.use);
 let dl=null;

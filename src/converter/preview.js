@@ -7,9 +7,10 @@ function clearPreview(v){
   if(k===curView){pvSrc=null;pvOut=null;$('pvEmpty').hidden=false;$('pvBox').hidden=true;}
 }
 function syncPreview(){pvSrc=pvByView[curView]||null;pvOut=null;drawPreview();}
-function setPreview(cv,v=curView){
-  if(pvByView[v])return;const k=Math.min(1,1000/Math.max(cv.width,cv.height)),[c,cx]=canvas(Math.round(cv.width*k),Math.round(cv.height*k));
-  cx.imageSmoothingQuality='high';cx.drawImage(cv,0,0,c.width,c.height);pvByView[v]=c;if(v===curView){pvSrc=c;drawPreview();}
+/* pic — полотно або зображення з рушія */
+function setPreview(pic,v=curView){
+  if(pvByView[v])return;const k=Math.min(1,1000/Math.max(pic.width,pic.height)),[c,cx]=canvas(Math.round(pic.width*k),Math.round(pic.height*k));
+  cx.imageSmoothingQuality='high';cx.drawImage(pic,0,0,c.width,c.height);if(pic.close)pic.close();pvByView[v]=c;if(v===curView){pvSrc=c;drawPreview();}
 }
 function blit(id,src){const c=$(id);c.width=src.width;c.height=src.height;c.getContext('2d').drawImage(src,0,0);}
 function enhLabel(e){

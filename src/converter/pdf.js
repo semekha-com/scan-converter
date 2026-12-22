@@ -1,39 +1,12 @@
-const deflateOK=typeof CompressionStream!=='undefined';
-async function deflate(u8){const s=new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate'));return new Uint8Array(await new Response(s).arrayBuffer());}
-function packBW(cv){const W=cv.width,H=cv.height,d=cv.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data,rb=(W+7)>>3,o=new Uint8Array(rb*H);for(let y=0;y<H;y++){let p=y*W*4;const r=y*rb;for(let x=0;x<W;x++,p+=4)if(d[p]>127)o[r+(x>>3)]|=128>>(x&7);}return o;}
-/* 1-бітний PNG (як факс-TIFF, але PNG) */
-const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
-function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
-function chunk(type,data){const o=new Uint8Array(12+data.length),v=new DataView(o.buffer);v.setUint32(0,data.length);for(let i=0;i<4;i++)o[4+i]=type.charCodeAt(i);o.set(data,8);v.setUint32(8+data.length,crc32(o.subarray(4,8+data.length)));return o;}
-async function png1(cv,dpi){
-  const W=cv.width,H=cv.height,bits=packBW(cv),rb=(W+7)>>3,raw=new Uint8Array((rb+1)*H);
-  for(let y=0;y<H;y++)raw.set(bits.subarray(y*rb,(y+1)*rb),y*(rb+1)+1);
-  const ih=new Uint8Array(13),iv=new DataView(ih.buffer);iv.setUint32(0,W);iv.setUint32(4,H);ih[8]=1;ih[9]=0;
-  const ph=new Uint8Array(9),pv=new DataView(ph.buffer),ppm=Math.round((dpi||200)/0.0254);pv.setUint32(0,ppm);pv.setUint32(4,ppm);ph[8]=1;
-  return new Blob([new Uint8Array([137,80,78,71,13,10,26,10]),chunk('IHDR',ih),chunk('pHYs',ph),chunk('IDAT',await deflate(raw)),chunk('IEND',new Uint8Array(0))],{type:'image/png'});
+async function encodeItem(it,...a){
+  try{return await encodeOnce(it,...a);}
+  catch(e){throw new Error('«'+it.src.name+'», '+T('сторінка ','page ')+(it.idx+1)+': '+(e&&e.message||e));}
 }
-async function bwOut(r){const bits=await deflate(packBW(r.cv));const o={type:'bw',bytes:bits,w:r.cv.width,h:r.cv.height,pw:r.pw,ph:r.ph,rot:0,size:bits.length};r.cv.width=0;return o;}
-const ORI={1:0,3:2,6:1,8:3};
-async function encodeItem(it,mode,dpi,q,e){
-  const s=it.src;
-  if(mode==='keep'){
-    if(s.kind==='pdf')return{type:'copy',size:s.size/s.n};
-    if(s.jpeg&&ORI[s.orient]!==undefined){
-      const bytes=new Uint8Array(await s.file.arrayBuffer()),bmp=await createImageBitmap(s.file);let w=bmp.width,h=bmp.height;bmp.close();
-      const r=ORI[s.orient];if(r%2)[w,h]=[h,w];
-      const [pw,ph]=fitA4(w,h);return{type:'jpg',bytes,pw,ph,rot:(r+it.rot)%4,size:bytes.length};
-    }
-    if(s.kind==='tif'&&isBilevel(s.ifds[it.idx])&&deflateOK)return await bwOut(await renderItem(it,10000));
-    const r=await renderItem(it,s.kind==='tif'?10000:300),bytes=new Uint8Array(await (await toBlob(r.cv,0.92)).arrayBuffer());
-    const o={type:'jpg',bytes,pw:r.pw,ph:r.ph,rot:0,size:bytes.length};r.cv.width=0;return o;
-  }
-  const r=await renderItem(it,dpi),g=geom(r.cv,e);
-  if(g!==r.cv){r.pw*=g.width/r.cv.width;r.ph*=g.height/r.cv.height;r.cv.width=0;r.cv=g;}
-  const autoBW=e.color==='as'&&$('p-autobw').checked&&((s.kind==='tif'&&isBilevel(s.ifds[it.idx]))||looksBW(r.cv));
-  const bw=enhance(r.cv,e,autoBW);
-  if(bw&&deflateOK)return await bwOut(r);
-  const bytes=new Uint8Array(await (await toBlob(r.cv,q)).arrayBuffer());
-  const o={type:'jpg',bytes,pw:r.pw,ph:r.ph,rot:0,size:bytes.length};r.cv.width=0;return o;
+async function encodeOnce(it,mode,dpi,q,e){
+  const s=it.src,a={mode,dpi,q,e,autobw:$('p-autobw').checked,idx:it.idx,rot:it.rot};
+  if(s.kind!=='pdf')return engine('encode',{...a,src:s});
+  if(mode==='keep')return{type:'copy',size:s.size/s.n};
+  return engine('encode',{...a,...await renderItem(it,dpi)});
 }
 const OVER=1200;
 /* прогноз: вибірка сторінок з кожного вихідного файлу */
@@ -54,7 +27,7 @@ async function estimate(list,mode,dpi,q,e,alive){
 const LADDER=[[300,.85],[250,.8],[200,.8],[200,.7],[175,.65],[150,.65],[150,.55],[125,.55],[110,.5],[100,.45],[90,.4],[80,.35],[72,.3],[60,.3]];
 async function fitLadder(list,target,e,alive){
   const srcs=[...new Set(list.map(i=>i.src))];
-  const bw=e.color==='bw'||(e.color==='as'&&$('p-autobw').checked&&srcs.every(s=>s.kind==='tif'&&s.ifds.every(isBilevel)));
+  const bw=e.color==='bw'||(e.color==='as'&&$('p-autobw').checked&&srcs.every(s=>s.bil));
   const L=bw?LADDER.filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i):LADDER;
   let lo=0,hi=L.length-1,best=null;const cache={};
   const est=async i=>cache[i]??(cache[i]=await estimate(list,'qual',L[i][0],L[i][1],e,alive));
@@ -66,10 +39,10 @@ async function fitLadder(list,target,e,alive){
 async function buildPdf(list,mode,dpi,q,e,title,onProg,stop,enc){
   await lib('pdflib');const P=window.PDFLib;
   const doc=await P.PDFDocument.create(),a4=$('p-page').value==='a4',libs=new Map();
-  for(let i=0;i<list.length;i++){
+  let i=-1;
+  for await(const o of ahead(list.length,async k=>enc?enc.get(list[k]):encodeItem(list[k],mode,dpi,q,e))){
     if(stop())throw new Error('зупинено');
-    const it=list[i];onProg(i);await tick();
-    const o=enc?enc.get(it):await encodeItem(it,mode,dpi,q,e);
+    const it=list[++i];onProg(i);await tick();
     if(o.type==='copy'){
       if(!libs.has(it.src.id))libs.set(it.src.id,await P.PDFDocument.load(await it.src.file.arrayBuffer(),{ignoreEncryption:true}));
       const [p]=await doc.copyPages(libs.get(it.src.id),[it.idx]);
@@ -92,16 +65,23 @@ async function buildPdf(list,mode,dpi,q,e,title,onProg,stop,enc){
   try{doc.getInfoDict().set(P.PDFName.of('ScanConverter'),P.PDFString.of(VER));}catch(err){}
   return await doc.save({useObjectStreams:false});
 }
+/* звірка: готовий PDF відкриваємо заново й рахуємо сторінки */
+async function checkPdf(bytes,n){
+  const d=await openPdf(new Blob([bytes])),m=d.numPages;d.destroy();
+  if(m!==n)throw new Error(T('звірка не зійшлася: у PDF сторінок '+m+' замість '+n,'check failed: the PDF has '+m+' pages instead of '+n));
+  return bytes;
+}
 /* PDF за налаштуваннями панелі «Стиснення PDF» */
 async function makePdf(list,title,onProg,stop,say){
   const mode=pm(),e=E();
-  if(mode!=='size'){const dpi=+$('p-dpi').value,q=+$('p-q').value/100;return{bytes:await buildPdf(list,mode,dpi,q,e,title,onProg,stop),info:mode==='keep'?T('без втрат','lossless'):dpi+' dpi'};}
+  if(mode!=='size'){const dpi=+$('p-dpi').value,q=+$('p-q').value/100;return{bytes:await checkPdf(await buildPdf(list,mode,dpi,q,e,title,onProg,stop),list.length),info:mode==='keep'?T('без втрат','lossless'):dpi+' dpi'};}
   const target=+$('p-mb').value*1048576;say&&say(T('Підбираю якість під '+kb(target)+'…','Finding the best quality for '+kb(target)+'…'));
   const r=await fitLadder(list,target,e,()=>!stop());let i=r.i,bytes;
   for(let a=0;;a++){
     const [dpi,q]=r.L[i];bytes=await buildPdf(list,'qual',dpi,q,e,title,onProg,stop);
     if(bytes.length<=target||i>=r.L.length-1||a>=4)break;i++;say&&say(T('Трохи більше за ціль — стискаю сильніше…','Slightly over the target — compressing more…'));
   }
+  await checkPdf(bytes,list.length);
   const [dpi,q]=r.L[i];
   return{bytes,info:dpi+' dpi'+(r.bw?T(', ч/б',', B/W'):T(', якість ',', quality ')+Math.round(q*100))+(bytes.length<=target?'':T(' — не вклалося в ',' — did not fit into ')+kb(target)),over:bytes.length>target};
 }
