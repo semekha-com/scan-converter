@@ -73,7 +73,7 @@ function parts(list){
   else out.push(list.slice());
   return out;
 }
-function splitUI(){const sp=$('p-split').value;$('f-n').hidden=sp!=='n';$('f-qr').hidden=sp!=='qr';$('f-smb').hidden=sp!=='mb';$('splitHint').textContent=sp==='mb'&&pm()==='size'?T('У режимі «Частинами до X МБ» стиснення «Під розмір файлу» не діє — використовуються роздільність і якість з «Задати якість».','With “Parts of up to X MB”, “Fit a file size” does not apply — resolution and quality from “Set quality” are used.'):T('Кілька частин — одним ZIP.','Several parts are saved as one ZIP.');}
+function splitUI(){const sp=$('p-split').value;$('f-n').hidden=sp!=='n';qrUI();$('f-smb').hidden=sp!=='mb';$('splitHint').textContent=sp==='mb'&&pm()==='size'?T('У режимі «Частинами до X МБ» стиснення «Під розмір файлу» не діє — використовуються роздільність і якість з «Задати якість».','With “Parts of up to X MB”, “Fit a file size” does not apply — resolution and quality from “Set quality” are used.'):T('Кілька частин — одним ZIP.','Several parts are saved as one ZIP.');}
 
 /* прогноз */
 let estTok=0,estT=0,estPending=false;
@@ -152,7 +152,7 @@ $('pmake').onclick=async()=>{
     pmsg((ok?T('Готово, звірено сторінок '+n+': ','Done, '+enPl(n,'page')+' checked: '):T('Створено, але не збережено: ','Created but not saved: '))+desc+note+'.');
     const nf=[...new Set(pItems.map(i=>i.src.name))].length;
     if(ok)hist('Зібрано PDF',desc+T(' з '+pl(nf,'файлу','файлів','файлів'),' from '+enPl(nf,'file'))+(pm()==='keep'?'':enhText()));
-  }catch(err){pmsg(err.message==='зупинено'?T('Зупинено.','Stopped.'):T('Помилка: ','Error: ')+(err.message||err));}
+  }catch(err){pmsg(err==='cancel'||err.message==='зупинено'?T('Зупинено.','Stopped.'):T('Помилка: ','Error: ')+(err.message||err));}
   pLock(false);
   if(estPending&&pItems.length)estimateSoon();
 };

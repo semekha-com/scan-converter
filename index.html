@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   Semekha Scan Converter — зображення та PDF в обидва боки
-  Версія 1.8 · реліз 22.12.2026
+  Версія 1.9 · реліз 22.12.2026
 
   Copyright 2026 Oleksandr Semekha
   Розроблено за допомогою штучного інтелекту (Claude, Anthropic).
@@ -207,12 +207,14 @@ main:focus{outline:none}
 </div></details>
 
 <details class="grp" id="b-src-pdf" open><summary>Що збирати в PDF <span id="b-src-pdf-s"></span></summary><div class="f">
-<label class="ck"><input type="checkbox" id="s-src-jpg" checked> JPEG (.jpg, .jpeg)</label>
+<div id="f-src"><label class="ck"><input type="checkbox" id="s-src-jpg" checked> JPEG (.jpg, .jpeg)</label>
 <label class="ck"><input type="checkbox" id="s-src-png" checked> PNG</label>
-<label class="ck"><input type="checkbox" id="s-src-tif" checked> TIFF (.tif, .tiff)</label>
+<label class="ck"><input type="checkbox" id="s-src-tif" checked> TIFF (.tif, .tiff)</label></div>
 <label class="fl">Як групувати
-<select id="s-group"><option value="folder">Уся папка → один PDF</option><option value="file">Кожен файл → окремий PDF</option></select></label>
-<label class="ck"><input type="checkbox" id="s-own" checked><span>Пропускати сторінки, нарізані цією програмою<small>За шаблоном назви, напр. «…_page1.jpg». Чужі PDF не перезаписуються.</small></span></label>
+<select id="s-group"><option value="folder">Уся папка → один PDF</option><option value="file">Кожен файл → окремий PDF</option><option value="pack">Пачки з аркушами QR → документи</option></select></label>
+<p class="hint" id="f-pack">Кожен PDF або TIFF з аркушами QR ділиться на документи у власну підпапку. Файли без аркушів і оригінали не змінюються.</p>
+<label class="ck" id="f-own"><input type="checkbox" id="s-own" checked><span>Пропускати сторінки, нарізані цією програмою<small>За шаблоном назви, напр. «…_page1.jpg». Чужі PDF не перезаписуються.</small></span></label>
+<label class="ck"><input type="checkbox" id="s-turn"><span>Повертати перевернуті сторінки рівно<small>За напрямом тексту; якщо програма не певна, сторінка лишається як є. Перевірте результат.</small></span></label>
 </div></details>
 
 <details class="grp" id="b-scan" open><summary>Обхід папок <span id="b-scan-s"></span></summary><div class="f">
@@ -235,15 +237,16 @@ main:focus{outline:none}
 <label class="fl">Назва PDF<input type="text" id="p-name" value="документ" spellcheck="false"></label>
 <label class="fl">Розділити
 <select id="p-split"><option value="none">Не ділити — один PDF</option><option value="n">По N сторінок</option><option value="each">Кожна сторінка окремо</option><option value="src">За вихідними файлами</option><option value="mb">Частинами до X МБ</option><option value="qr">За аркушами з QR</option></select></label>
-<div id="f-qr">
+<label class="fl" id="f-n">Сторінок у частині<input type="number" id="p-n" min="1" max="999" value="10"></label>
+<label class="fl" id="f-smb">Не більше МБ на частину<input type="number" id="p-smb" min="0.1" max="500" step="0.1" value="5"><small>Якість не змінюється.</small></label>
+<p class="hint" id="splitHint">Кілька частин — одним ZIP.</p>
+</div></details>
+
+<details class="grp" id="b-qr"><summary>Аркуші з QR <span></span></summary><div class="f">
 <p class="hint">Надрукуйте аркуші, покладіть по одному перед кожним документом і проскануйте всю пачку разом. Кожен документ стане окремим PDF з назвою з аркуша.</p>
 <label class="fl">Назви документів, по одній у рядку<textarea id="qrNames" rows="4" maxlength="30000" spellcheck="false"></textarea><small>Порожньо — один аркуш без назви: його можна копіювати.</small></label>
 <div class="btns"><button type="button" id="qrMake">Створити аркуші (PDF)</button></div>
 <p class="hint" id="qrMsg" role="status" aria-live="polite"></p>
-</div>
-<label class="fl" id="f-n">Сторінок у частині<input type="number" id="p-n" min="1" max="999" value="10"></label>
-<label class="fl" id="f-smb">Не більше МБ на частину<input type="number" id="p-smb" min="0.1" max="500" step="0.1" value="5"><small>Якість не змінюється.</small></label>
-<p class="hint" id="splitHint">Кілька частин — одним ZIP.</p>
 </div></details>
 
 <details class="grp" id="b-pdf" open><summary>Стиснення PDF <span id="b-pdf-s"></span></summary><div class="f">
@@ -371,7 +374,7 @@ td.p small{display:block;color:var(--mute)}
 td.n{text-align:right;white-space:nowrap}
 .st-new,.st-partial,.st-changed,.st-redo{color:var(--acc-t)}
 .st-done,.st-ok{color:var(--ok)}
-.st-pair,.st-stop,.st-exists{color:var(--warn)}
+.st-pair,.st-stop,.st-exists,.st-plain{color:var(--warn)}
 .st-err{color:var(--bad)}
 .tbl{border:1px solid var(--line);border-radius:10px;max-height:62vh;overflow:auto}
 .tbl table{font-size:13px}
@@ -418,7 +421,7 @@ body.dragging,body.dragging .th{cursor:grabbing;user-select:none;-webkit-user-se
 #ptools,#pfound{margin-bottom:10px;flex-wrap:wrap}.ptool{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:12px;margin-bottom:12px;max-width:560px}.ptool p{margin:0 0 8px}
 .pc .cap{font-size:11px;color:var(--mute);padding:5px 7px 0;overflow-wrap:anywhere;line-height:1.3;margin:0}
 .pc .pk{margin:0;padding:3px 7px;font-size:11px;font-weight:600;color:var(--acc);border-bottom:1px solid var(--line);overflow-wrap:anywhere}.pc .bt .cut{grid-column:1/-1}
-#f-qr textarea{width:100%;font:inherit;padding:7px 9px;border:1px solid var(--ctrl);border-radius:7px;background:var(--card);color:var(--ink);resize:vertical}
+#b-qr textarea{width:100%;font:inherit;padding:7px 9px;border:1px solid var(--ctrl);border-radius:7px;background:var(--card);color:var(--ink);resize:vertical}
 .pc .bt{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:5px}
 .pc .bt button{min-height:32px;padding:0;font-size:15px;justify-content:center}
 </style>
@@ -498,11 +501,12 @@ kbd{font:12px "IBM Plex Sans",system-ui;border:1px solid var(--line);border-bott
 <div class="feat">
 <div><h3>Розбити на сторінки</h3><ul><li>TIFF і PDF → JPEG або PNG, кожна сторінка окремо</li><li>Формат «Авто»: ч/б сторінки в PNG (у 8 разів менше), фото в JPEG</li><li>Роздільність 150 / 200 / 300 dpi</li><li>Шаблон назв: {назва}, {N}, {дата}, {папка}</li></ul></div>
 <div><h3>Цілі папки</h3><ul><li>Обхід підпапок, список винятків</li><li>Без дублів: готове пропускається, неповне доробляється, змінене переробляється</li><li>Пари TIFF + PDF з однаковою назвою не дублюються</li><li>Автоповтор кожні 5–60 хв, поки програма відкрита</li><li>Звіт Excel із розмірами «було → стало»</li></ul></div>
-<div><h3>Зібрати PDF</h3><ul><li>PDF, JPEG, PNG, TIFF → один PDF; порядок, поворот, видалення сторінок</li><li>Двосторонній скан парами; пошук порожніх і перевернутих сторінок; скасування змін</li><li>Без втрат, задана якість або «не більше X МБ» з прогнозом розміру</li><li>Ч/б сторінки — 1-бітні, у рази менші</li><li>Розділення: по N сторінок, кожна окремо, за файлами, частинами до X МБ</li><li>Поділ пачки за аркушами-розділювачами з QR і друк таких аркушів</li><li>Ціла папка → PDF; чужі PDF не перезаписуються</li></ul></div>
+<div><h3>Зібрати PDF</h3><ul><li>PDF, JPEG, PNG, TIFF → один PDF; порядок, поворот, видалення сторінок</li><li>Двосторонній скан парами; пошук порожніх і перевернутих сторінок; скасування змін</li><li>Без втрат, задана якість або «не більше X МБ» з прогнозом розміру</li><li>Ч/б сторінки — 1-бітні, у рази менші</li><li>Розділення: по N сторінок, кожна окремо, за файлами, частинами до X МБ</li><li>Поділ пачки за аркушами-розділювачами з QR і друк таких аркушів</li><li>Ціла папка → PDF; чужі PDF не перезаписуються</li><li>Ціла папка пачок з аркушами QR → документи в підпапках</li></ul></div>
 <div><h3>Покращення зображення</h3><ul><li>Вирівнювання перекосу й обрізання фону</li><li>Автопокращення, яскравість, контраст, різкість</li><li>Відбілення фону, сірий і чорно-білий режим</li><li>Перегляд «Було / Стане»</li></ul></div>
 <div><h3>Сервіс</h3><ul><li>Історія роботи й експорт в Excel</li><li>Налаштування запам'ятовуються; файл налаштувань для колег</li><li>Працює без інтернету, файли нікуди не надсилаються</li><li>Українська та англійська мова інтерфейсу</li></ul></div>
 </div></div>
 <div class="card"><h2>Що нового</h2><ul class="log">
+<li><b>1.9</b> — поділ пачок за аркушами з QR у цілій папці, також з автоповтором; повертання перевернутих сторінок під час збирання папки в PDF.</li>
 <li><b>1.8</b> — поділ пачки за аркушами з QR: надрукуйте аркуші з назвами, проскануйте все разом, кожен документ стане окремим PDF.</li>
 <li><b>1.7</b> — сторінки PDF перетягуються мишею або пальцем; скасування кожної зміни; двосторонній скан складається парами; пошук порожніх і перевернутих сторінок.</li>
 <li><b>1.6</b> — обробка у фоні: сторінка не зависає навіть на сотнях аркушів і працює у прихованій вкладці; звірка сторінок після кожного запуску; одна пошкоджена сторінка не зупиняє решту файлу.</li>
@@ -915,7 +919,7 @@ self.onmessage=async e=>{
 <script>
 {
 const $=id=>document.getElementById(id);
-const VER='1.8',REL='22.12.2026';
+const VER='1.9',REL='22.12.2026';
 const direct=('showDirectoryPicker' in window)&&window.self===window.top;
 const inClaude=!!(window.claude&&window.claude.use);
 let dl=null;
@@ -967,6 +971,10 @@ const I18N={
 'вимк.':'off','кожні 5 хв':'every 5 min','кожні 15 хв':'every 15 min','кожні 30 хв':'every 30 min','щогодини':'hourly',
 'Таблиця всіх знайдених файлів з розмірами — в Excel':'Table of all found files with sizes, in Excel','Звіт Excel':'Excel report',
 'Сортувати за назвою':'Sort by name',
+'Аркуші з QR':'QR sheets','Пачки з аркушами QR → документи':'Packs with QR sheets → documents','Кожен PDF або TIFF з аркушами QR ділиться на документи у власну підпапку. Файли без аркушів і оригінали не змінюються.':'Each PDF or TIFF with QR sheets is split into documents in its own subfolder. Files without sheets and the originals are not changed.',
+'Повертати перевернуті сторінки рівно':'Turn pages upright','За напрямом тексту; якщо програма не певна, сторінка лишається як є. Перевірте результат.':'By the direction of the text; if the app is not sure, the page stays as it is. Check the result.',
+'Ціла папка пачок з аркушами QR → документи в підпапках':'A whole folder of packs with QR sheets → documents in subfolders',
+'— поділ пачок за аркушами з QR у цілій папці, також з автоповтором; повертання перевернутих сторінок під час збирання папки в PDF.':'— splitting packs by QR sheets in a whole folder, also with auto-repeat; turning pages upright when a folder is merged into PDF.',
 'За аркушами з QR':'By QR separator sheets','Назви документів, по одній у рядку':'Document names, one per line','Порожньо — один аркуш без назви: його можна копіювати.':'Empty — one sheet without a name: it can be copied.','Створити аркуші (PDF)':'Make sheets (PDF)',
 'Надрукуйте аркуші, покладіть по одному перед кожним документом і проскануйте всю пачку разом. Кожен документ стане окремим PDF з назвою з аркуша.':'Print the sheets, put one before each document and scan the whole pack at once. Each document becomes a separate PDF named from its sheet.',
 'Поділ пачки за аркушами-розділювачами з QR і друк таких аркушів':'Splitting a pack by QR separator sheets and printing such sheets',
@@ -1330,7 +1338,7 @@ document.addEventListener('keydown',e=>{
 });
 
 /* ================= налаштування (запам'ятовуються) ================= */
-const ids=['s-fmt','s-tif','s-pdf','s-rec','s-pair','s-q','s-where','s-tpl','s-ex-mode','s-skip','s-src-jpg','s-src-png','s-src-tif','s-group','s-own',...EIDS,'p-dpi','p-q','p-mb','p-page','p-split','p-n','p-smb','p-autobw','s-theme'];
+const ids=['s-fmt','s-tif','s-pdf','s-rec','s-pair','s-q','s-where','s-tpl','s-ex-mode','s-skip','s-src-jpg','s-src-png','s-src-tif','s-group','s-own','s-turn',...EIDS,'p-dpi','p-q','p-mb','p-page','p-split','p-n','p-smb','p-autobw','s-theme'];
 const VIEWS=['split-files','split-dir','pdf-files','pdf-dir','history','settings'];
 const DEF={};ids.forEach(k=>{const e=$(k);DEF[k]=e.type==='checkbox'?e.checked:e.value;});DEF.pm='qual';DEF.view='split-files';DEF.hist=true;
 let curView='split-files';
@@ -1383,7 +1391,8 @@ function sums(){
   const f=[$('s-tif').checked&&'TIFF',$('s-pdf').checked&&'PDF'].filter(Boolean).join(', ')||T('нічого','nothing');
   $('b-scan-jpg-s').textContent=f+($('s-where').value==='sub'?' → jpg/':'');
   const g=[$('s-src-jpg').checked&&'JPG',$('s-src-png').checked&&'PNG',$('s-src-tif').checked&&'TIFF'].filter(Boolean).join('/')||T('нічого','nothing');
-  $('b-src-pdf-s').textContent=g;
+  $('b-src-pdf-s').textContent=$('s-group').value==='pack'?T('пачки з QR','packs with QR'):g;
+  $('f-src').hidden=$('f-own').hidden=$('s-group').value==='pack';$('f-pack').hidden=$('s-group').value!=='pack';qrUI();
   $('b-scan-s').textContent=($('s-rec').checked?T('підпапки','subfolders'):T('без підпапок','no subfolders'))+' · '+($('s-ex-mode').value==='skip'?T('без повторів','skip finished'):T('перезапис','overwrite'));
   $('b-pdf-s').textContent=pdfModeText();
   const sp=$('p-split').value;$('b-out-s').textContent={none:T('один PDF','one PDF'),n:T('по '+$('p-n').value+' стор.','every '+$('p-n').value+' pages'),each:T('кожна окремо','one per file'),src:T('за файлами','by source file'),qr:T('за аркушами QR','by QR sheets'),mb:T('до '+$('p-smb').value+' МБ','up to '+$('p-smb').value+' MB')}[sp];
@@ -1393,7 +1402,7 @@ function sums(){
   document.querySelectorAll('[data-mb]').forEach(b=>b.setAttribute('aria-pressed',String(pm()==='size'&&+b.dataset.mb===cm)));
 }
 document.querySelectorAll('[data-tpl]').forEach(b=>b.onclick=()=>{$('s-tpl').value=b.dataset.tpl;example();saveSet();folderDirty();});
-['s-fmt','s-tif','s-pdf','s-rec','s-pair','s-q','s-where','s-tpl','s-ex-mode','s-skip','s-src-jpg','s-src-png','s-src-tif','s-group','s-own'].forEach(k=>$(k).addEventListener('change',()=>{example();saveSet();folderDirty();}));
+['s-fmt','s-tif','s-pdf','s-rec','s-pair','s-q','s-where','s-tpl','s-ex-mode','s-skip','s-src-jpg','s-src-png','s-src-tif','s-group','s-own','s-turn'].forEach(k=>$(k).addEventListener('change',()=>{example();saveSet();folderDirty();}));
 $('s-tpl').addEventListener('input',example);
 
 /* ================= історія ================= */
@@ -1442,8 +1451,8 @@ $('c-rst').onclick=()=>armConfirm($('c-rst'),'Скинути до стандар
 const VCFG=()=>({
   'split-files':{t:T('Розбити на сторінки — файли','Split into pages — files'),d:T('Кожна сторінка TIFF або PDF стає окремим JPEG або PNG.','Each page of a TIFF or PDF becomes a separate JPEG or PNG.'),tb:'tb-files',w:'w-files',p:['b-jpg','b-enh'],open:['b-jpg']},
   'split-dir':{t:T('Розбити на сторінки — ціла папка','Split into pages — whole folder'),d:T('Знаходить TIFF і PDF у папці та підпапках і кладе сторінки поруч з оригіналами. Уже зроблене пропускається.','Finds TIFF and PDF files in a folder and its subfolders and saves the pages next to the originals. Work already done is skipped.'),tb:'tb-dir',w:'w-dir',p:['b-scan-jpg','b-scan','b-jpg','b-enh'],open:['b-scan-jpg']},
-  'pdf-files':{t:T('Зібрати PDF — файли','Merge into PDF — files'),d:T('Об’єднує PDF, JPEG, PNG і TIFF в один PDF потрібного розміру або в кілька частин.','Merges PDF, JPEG, PNG and TIFF into one PDF of the size you need, or into several parts.'),tb:'tb-pdf',w:'w-pdf',p:['b-est','b-out','b-pdf','b-enh'],open:['b-pdf']},
-  'pdf-dir':{t:T('Зібрати PDF — ціла папка','Merge into PDF — whole folder'),d:T('Кожна папка — в один PDF, або кожен файл окремо. Наявні PDF не дублюються й не перезаписуються.','Each folder becomes one PDF, or each file its own PDF. Existing PDFs are never duplicated or overwritten.'),tb:'tb-dir',w:'w-dir',p:['b-src-pdf','b-scan','b-pdf','b-enh'],open:['b-src-pdf']},
+  'pdf-files':{t:T('Зібрати PDF — файли','Merge into PDF — files'),d:T('Об’єднує PDF, JPEG, PNG і TIFF в один PDF потрібного розміру або в кілька частин.','Merges PDF, JPEG, PNG and TIFF into one PDF of the size you need, or into several parts.'),tb:'tb-pdf',w:'w-pdf',p:['b-est','b-out','b-qr','b-pdf','b-enh'],open:['b-pdf']},
+  'pdf-dir':{t:T('Зібрати PDF — ціла папка','Merge into PDF — whole folder'),d:T('Кожна папка — в один PDF, кожен файл окремо, або пачки з аркушами QR — на документи. Наявні PDF не дублюються й не перезаписуються.','Each folder becomes one PDF, each file its own PDF, or packs with QR sheets are split into documents. Existing PDFs are never duplicated or overwritten.'),tb:'tb-dir',w:'w-dir',p:['b-src-pdf','b-qr','b-scan','b-pdf','b-enh'],open:['b-src-pdf']},
   'history':{t:T('Історія','History'),d:T('Що, коли і з якими параметрами було зроблено.','What was done, when and with which settings.'),tb:'tb-hist',w:'w-hist',p:[]},
   'settings':{t:T('Налаштування та про програму','Settings and about'),d:T('Можливості, гарячі клавіші, файл налаштувань і ліцензії.','Features, keyboard shortcuts, settings file and licenses.'),tb:null,w:'w-set',p:[]}
 });
@@ -1460,6 +1469,7 @@ function view(v){
   if(v==='split-dir'||v==='pdf-dir'){$('convL').textContent=v==='pdf-dir'?T('Створити PDF','Create PDF'):T('Конвертувати','Convert');switchAct(act());}
   document.title=c.t+' — Semekha Scan Converter';
   if(typeof autoInfo==='function')autoInfo();
+  qrUI();
   syncPreview();
   saveSet();
 }
@@ -1935,21 +1945,21 @@ function walkList(s){
   return [...map.values()];
 }
 const dirName=d=>d.rel?d.rel.split('/').pop():rootName;
-const LABELS={uk:{new:'Новий',partial:'Неповний',changed:'Змінено після конвертації',redo:'Буде перезаписано',done:'Уже зроблено',pair:'Дубль',exists:'PDF уже є',ok:'Готово',err:'Помилка',stop:'Зупинено'},
-  en:{new:'New',partial:'Incomplete',changed:'Changed after conversion',redo:'Will be overwritten',done:'Already done',pair:'Duplicate',exists:'PDF already exists',ok:'Done',err:'Error',stop:'Stopped'}};
-const TODO=new Set(['new','partial','changed','redo']),SKIP=new Set(['done','pair','exists']);
+const LABELS={uk:{new:'Новий',partial:'Неповний',changed:'Змінено після конвертації',redo:'Буде перезаписано',done:'Уже зроблено',pair:'Дубль',exists:'PDF уже є',plain:'Без аркушів QR',ok:'Готово',err:'Помилка',stop:'Зупинено'},
+  en:{new:'New',partial:'Incomplete',changed:'Changed after conversion',redo:'Will be overwritten',done:'Already done',pair:'Duplicate',exists:'PDF already exists',plain:'No QR sheets',ok:'Done',err:'Error',stop:'Stopped'}};
+const TODO=new Set(['new','partial','changed','redo']),SKIP=new Set(['done','pair','exists','plain']);
 $('find').onclick=async()=>{
   if(busy)return;busy=true;lock(true);$('res').hidden=false;
   const s=S(),a=act();items=[];items.act=a;stopFlag=false;bar(0);flt='all';
   if(a==='pdf')s.sub='';
   try{
     if(a==='jpg'&&!s.tif&&!s.pdf)throw new Error(T('оберіть хоча б один формат на панелі «Що шукати»','choose at least one format in the “What to look for” panel'));
-    if(a==='pdf'&&!s.srcJpg&&!s.srcPng&&!s.srcTif)throw new Error(T('оберіть хоча б один формат на панелі «Що збирати в PDF»','choose at least one format in the “What to merge into PDF” panel'));
+    if(a==='pdf'&&s.group!=='pack'&&!s.srcJpg&&!s.srcPng&&!s.srcTif)throw new Error(T('оберіть хоча б один формат на панелі «Що збирати в PDF»','choose at least one format in the “What to merge into PDF” panel'));
     const dirs=rootH?await walkDirect(s):walkList(s);
-    if(a==='jpg')await findJpg(dirs,s);else await findPdf(dirs,s);
+    if(a==='jpg')await findJpg(dirs,s);else if(s.group==='pack')await findPacks(dirs,s);else await findPdf(dirs,s);
     bar(0);
     const t=items.filter(i=>TODO.has(i.state)).length;
-    msg(items.length?(t?T('Знайдено. Натисніть «'+$('convL').textContent+'», щоб обробити: '+t+'.','Found. Click “'+$('convL').textContent+'” to process: '+t+'.'):T('Усе вже зроблено — роботи немає.','Everything is already done — nothing to do.')):(a==='jpg'?T('TIFF або PDF не знайдено.','No TIFF or PDF files found.'):T('Зображень не знайдено.','No images found.')));
+    msg(items.length?(t?T('Знайдено. Натисніть «'+$('convL').textContent+'», щоб обробити: '+t+'.','Found. Click “'+$('convL').textContent+'” to process: '+t+'.'):T('Усе вже зроблено — роботи немає.','Everything is already done — nothing to do.')):(a==='jpg'?T('TIFF або PDF не знайдено.','No TIFF or PDF files found.'):s.group==='pack'?T('Нових PDF або TIFF не знайдено. Документи, створені цією програмою, пропускаються.','No new PDF or TIFF files found. Documents made by this app are skipped.'):T('Зображень не знайдено.','No images found.')));
     clearPreview();{const f=items.find(i=>!SKIP.has(i.state));if(f)try{const fe=a==='jpg'?f:f.files[0],file=await fe.get(),k=kindOf(fe.name);if(k==='img'){const b=await createImageBitmap(file);const [c,x]=canvas(b.width,b.height);x.drawImage(b,0,0);b.close();setPreview(c);}else await convert(file,k,60,0.5,i=>i===0,async()=>{},()=>false);}catch(e){}}
   }catch(e){msg(T('Помилка пошуку: ','Search error: ')+(e.message||e));}
   busy=false;lock(false);draw();
@@ -2017,23 +2027,28 @@ async function putBlob(dir,name,blob){
 $('conv').onclick=async()=>{
   if(busy)return;const todo=items.filter(i=>TODO.has(i.state));if(!todo.length)return;
   busy=true;stopFlag=false;lock(true);
-  const s=S(),a=items.act,zip=rootH?null:(await lib('jszip'),new JSZip());let made=0,bytes=0,inBytes=0,want=0,shown=0;const written=new Map();
+  const s=S(),a=items.act,zip=rootH?null:(await lib('jszip'),new JSZip());let made=0,bytes=0,inBytes=0,want=0,shown=0,plain=0;const written=new Map();
   for(let k=0;k<todo.length;k++){
     const it=todo[k];if(stopFlag){it.state='stop';continue;}
     msg((a==='pdf'?T('Створюю ','Creating '):T('Конвертую ','Converting '))+(k+1)+T(' з ',' of ')+todo.length+': '+path(it));bar(k/todo.length);
     try{
-      if(a==='pdf'){
+      if(it.pack){
+        const r=await doPack(it,zip,(t,f)=>{bar((k+f)/todo.length);msg(T('Ділю пачку ','Splitting pack ')+(k+1)+T(' з ',' of ')+todo.length+': '+path(it)+t);});
+        made+=r.docs;bytes+=r.bytes;if(r.docs)inBytes+=it.inB;else plain++;
+      }else if(a==='pdf'){
         const srcs=[];let r,list;
         try{
         for(const f of it.files)srcs.push(await addSrc(await f.get()));
         it.inB=srcs.reduce((x,sr)=>x+sr.size,0);inBytes+=it.inB;
         list=[];srcs.forEach(sr=>{for(let i=0;i<sr.n;i++)list.push({src:sr,idx:i,rot:0});});
+        const tn=await turnUpright(list,i=>msg(T('Перевіряю поворот: ','Checking rotation: ')+path(it)+T(' — сторінка ',' — page ')+i+T(' з ',' of ')+list.length));
+        it.tn=tn?T(' · повернуто сторінок: ',' · pages turned: ')+tn:'';
         r=await makePdf(list,stem(it.name),i=>{bar((k+(i+1)/list.length)/todo.length);msg(T('Створюю ','Creating ')+(k+1)+T(' з ',' of ')+todo.length+': '+path(it)+T(' — сторінка ',' — page ')+(i+1)+T(' з ',' of ')+list.length);},()=>stopFlag);
         }finally{srcs.forEach(dropSrc);}
         const blob=new Blob([r.bytes],{type:'application/pdf'});
         if(rootH)await putBlob(it.dir.h,it.name,blob);
         else zip.file((it.rel?it.rel+'/':'')+it.name,blob);
-        it.pages=list.length;it.state='ok';it.note=kb(it.inB)+' → '+kb(r.bytes.length)+' · '+r.info;it.outB=r.bytes.length;made++;bytes+=r.bytes.length;
+        it.pages=list.length;it.state='ok';it.note=kb(it.inB)+' → '+kb(r.bytes.length)+' · '+r.info+it.tn;it.outB=r.bytes.length;made++;bytes+=r.bytes.length;
       }else{
         const file=await it.get(),only=it.state==='partial'?it.have:null;
         it.inB=file.size;inBytes+=file.size;it.outB=0;
@@ -2056,13 +2071,13 @@ $('conv').onclick=async()=>{
         else if(it.made<need){it.state='err';it.note=T('не вийшли ','failed: ')+badPages(bad)+T('; записано ','; written ')+it.made+T(' з ',' of ')+need;}
         else{it.state='ok';it.note=T('створено файлів: ','files created: ')+it.made+' · '+kb(it.inB)+' → '+kb(it.outB);}
       }
-    }catch(e){if(e.message==='зупинено'){it.state='stop';it.note='';}else{it.state='err';it.note=e.message||String(e);}}
+    }catch(e){if(e==='cancel'||e.message==='зупинено'){it.state='stop';it.note='';}else{it.state='err';it.note=e.message||String(e);}}
     if(Date.now()-shown>250){draw();shown=Date.now();}
   }
   bar(1);draw();
   const er=items.filter(i=>i.state==='err').length,unit=a==='pdf'?'PDF':({jpg:'JPEG',png:'PNG',auto:'JPEG/PNG'})[s.fmt];
   const ba=made?T(' Оригінали ',' Originals ')+kb(inBytes)+T(' → результат ',' → result ')+kb(bytes)+' ('+(bytes<=inBytes?'−'+Math.round(100-bytes/inBytes*100)+'%':'+'+Math.round(bytes/inBytes*100-100)+'%')+').':'';
-  let fin=(stopFlag?T('Зупинено. ','Stopped. '):T('Готово: ','Done: '))+T('створено ','created ')+made+' '+unit+'.'+(a==='jpg'&&want?T(' Звірка: сторінок '+made+' з '+want+'.',' Checked: '+made+' of '+want+' pages.'):'')+ba+(er?T(' Помилок: ',' Errors: ')+er+T(' — див. таблицю.',' — see the table.'):'')+(stopFlag?T(' Наступний пошук продовжить з того ж місця.',' The next search continues from the same place.'):'');
+  let fin=(stopFlag?T('Зупинено. ','Stopped. '):T('Готово: ','Done: '))+T('створено ','created ')+made+' '+unit+'.'+(a==='jpg'&&want?T(' Звірка: сторінок '+made+' з '+want+'.',' Checked: '+made+' of '+want+' pages.'):'')+ba+(er?T(' Помилок: ',' Errors: ')+er+T(' — див. таблицю.',' — see the table.'):'')+(plain?T(' Без аркушів QR, не змінено: ',' No QR sheets, left as is: ')+plain+'.':'')+(stopFlag?T(' Наступний пошук продовжить з того ж місця.',' The next search continues from the same place.'):'');
   if(zip&&made){
     msg(T('Збираю ZIP-архів…','Building the ZIP archive…'));
     const ok=await save((a==='pdf'?'pdf_':T('сторінки_','pages_'))+rootName+'.zip',await zip.generateAsync({type:'blob'}));
@@ -2091,7 +2106,7 @@ async function autoTick(){
     await $('find').onclick();
     const t=items.filter(i=>TODO.has(i.state)).length;
     if(t)await $('conv').onclick();
-    autoDone+=t;autoLast=T('перевірено о ','checked at ')+hm(Date.now())+T(' · за сеанс оброблено: ',' · processed this session: ')+autoDone;
+    autoDone+=items.filter(i=>i.state==='ok').length;autoLast=T('перевірено о ','checked at ')+hm(Date.now())+T(' · за сеанс оброблено: ',' · processed this session: ')+autoDone;
   }catch(e){autoLast=T('помилка: ','error: ')+(e.message||e);}
   autoRun=false;autoSched();
 }
@@ -2130,11 +2145,116 @@ function draw(){
   $('sum').innerHTML=chips.map(([f,l,v])=>'<button type="button" data-f="'+f+'" aria-pressed="'+(flt===f)+'">'+l+': <b>'+v+'</b></button>').join('');
   const list=items.filter(i=>flt==='all'||(flt==='todo'&&TODO.has(i.state))||(flt==='skip'&&SKIP.has(i.state))||(flt===i.state));
   const max=1000;
-  $('rows').innerHTML=list.slice(0,max).map(i=>'<tr><td class="p">'+esc(path(i))+(i.pdf&&i.files.length===1?'<small>← '+esc(i.files[0].name)+'</small>':'')+'</td><td class="n">'+(i.pages??'—')+'</td><td class="st-'+i.state+'">'+LABELS[lang][i.state]+(i.note?' · '+esc(i.note):'')+'</td></tr>').join('');
+  $('rows').innerHTML=list.slice(0,max).map(i=>'<tr><td class="p">'+esc(path(i))+(i.pdf&&!i.pack&&i.files.length===1?'<small>← '+esc(i.files[0].name)+'</small>':'')+'</td><td class="n">'+(i.pages??'—')+'</td><td class="st-'+i.state+'">'+LABELS[lang][i.state]+(i.note?' · '+esc(i.note):'')+'</td></tr>').join('');
   $('more').hidden=list.length<=max;$('more').textContent=T('Показано перші '+max+' з '+list.length+'. Повний список — у звіті Excel.','Showing the first '+max+' of '+list.length+'. The full list is in the Excel report.');
   if(!busy)lock(false);
 }
 
+/* ================= ПАПКА: пачки з аркушами QR → окремі PDF ================= */
+/* документи пачки «скан.pdf» лежать у підпапці «скан» разом із переліком, де записано назву й розмір пачки.
+   Є перелік цієї самої пачки — її зроблено: документи й підпапку можна перейменовувати.
+   Нова пачка завжди отримує нову підпапку: сканер може щодня писати в той самий «скан.pdf», і старі документи тоді єдині */
+const PACK_LIST='_split.csv';
+const plainSeen=new Set(); /* файли без аркушів, перевірені за цей сеанс */
+const packKey=(it,f)=>it.rel+'/'+it.name+'|'+f.size+'|'+f.lastModified;
+/* рядок переліку → поля */
+const csvRow=l=>[...l.matchAll(/"((?:[^"]|"")*)"/g)].map(m=>m[1].replace(/""/g,'"').replace(/^'(?=[=+\-@])/,''));
+/* підпапки теки: {taken: зайняті назви, lists: [{sub,src,size,at,docs}]} */
+async function packLists(d){
+  const taken=new Set(d.all.keys()),lists=[];
+  const add=async(sub,f)=>{const rows=(await f.text()).replace(/^\ufeff/,'').split(/\r?\n/).slice(1).filter(Boolean).map(csvRow);if(rows.length&&rows[0].length>=5)lists.push({sub,src:rows[0][3],size:+rows[0][4],at:f.lastModified,docs:rows.map(r=>r[0])});};
+  if(rootH){
+    for await(const [n,h] of d.h.entries())if(h.kind==='directory'){
+      taken.add(n.toLowerCase());let f=null;
+      try{f=await (await h.getFileHandle(PACK_LIST)).getFile();}catch(e){if(e.name!=='NotFoundError'&&e.name!=='TypeMismatchError')throw e;}
+      if(f)await add(n,f);
+    }
+  }else{
+    const pre=d.rel?d.rel+'/':'';
+    for(const f of rootFiles){const q=(f.webkitRelativePath||'').split('/').slice(1).join('/');if(!q.startsWith(pre))continue;const r=q.slice(pre.length).split('/');if(r.length<2)continue;taken.add(r[0].toLowerCase());if(r.length===2&&r[1]===PACK_LIST)await add(r[0],f);}
+  }
+  return{taken,lists};
+}
+async function findPacks(dirs,s){
+  for(const d of dirs){
+    const L=d.files.filter(f=>ext(f.name)&&!f.name.startsWith('~$')).sort((a,b)=>coll.compare(a.name,b.name));let subs=null;
+    for(const f of L){
+      if(stopFlag)return;
+      msg(T('Переглядаю: ','Scanning: ')+(d.rel?d.rel+'/':'')+f.name);
+      const it={dir:d,rel:d.rel,name:f.name,files:[f],pages:null,state:'new',note:'',made:0,pdf:true,pack:true};
+      try{
+        const file=await f.get();
+        if(ext(f.name)==='pdf'&&await isOurs(file))continue; /* наші документи й самі аркуші */
+        /* сканер міг ще не дописати файл: автоповтор повернеться до нього наступного разу */
+        if(autoRun&&Math.abs(Date.now()-file.lastModified)<10000)continue;
+        if(plainSeen.has(packKey(it,file))){it.state='plain';items.push(it);continue;}
+        if(!subs)subs=await packLists(d);
+        const mine=subs.lists.filter(l=>l.src===f.name).sort((a,b)=>b.at-a.at),same=mine.find(l=>l.size===file.size&&file.lastModified<=l.at+2000);
+        if(same&&s.ex!=='over'){it.state='done';it.note=T('документи в підпапці «'+same.sub+'»','documents are in the “'+same.sub+'” subfolder');items.push(it);continue;}
+        if(same){it.state='redo';it.sub=same.sub;it.was=same.docs;items.push(it);continue;}
+        const b=stem(f.name);let sub=b;for(let k=2;subs.taken.has(sub.toLowerCase());k++)sub=b+'_'+k;
+        subs.taken.add(sub.toLowerCase());it.sub=sub;
+        if(mine.length){it.state='changed';it.note=T('інша пачка з тією ж назвою; документи попередньої лишаються в «'+mine[0].sub+'»','another pack with the same name; documents of the earlier one stay in “'+mine[0].sub+'”');}
+      }catch(e){it.state='err';it.note=e.message||String(e);}
+      items.push(it);
+    }
+  }
+}
+/* чужий файл із такою ж назвою не перезаписуємо */
+async function packTaken(dir,name){
+  if(!dir)return false;
+  try{return !await isOurs(await (await dir.getFileHandle(name)).getFile());}catch(e){if(e.name==='NotFoundError')return false;throw e;}
+}
+/* одна пачка: повертає {docs, bytes}; пише лише тоді, коли прочитано всі сторінки */
+async function doPack(it,zip,say){
+  const file=await it.files[0].get(),src=await addSrc(file),stop=()=>stopFlag;
+  it.inB=file.size;it.outB=0;
+  try{
+    const list=Array.from({length:src.n},(_,i)=>({src,idx:i,rot:0}));let i=0;
+    for await(const r of ahead(list.length,k=>readSheet(list[k]).catch(e=>({err:e})))){
+      if(stopFlag)throw new Error('зупинено');
+      const p=list[i++];if(r.err)throw new Error(T('сторінку '+i+' не вдалося прочитати, пачку не поділено: ','page '+i+' could not be read, the pack was not split: ')+(r.err.message||r.err));
+      p.qr=r.qr;p.bare=r.blank;say(T(' — шукаю аркуші, сторінка ',' — looking for sheets, page ')+i+T(' з ',' of ')+list.length,i/list.length*0.4);await tick();
+    }
+    it.pages=list.length;
+    /* порожній зворот аркуша від двостороннього сканера */
+    const kept=list.filter((p,k)=>!(p.bare&&k&&typeof list[k-1].qr==='string')),backs=list.length-kept.length,{docs,sheets,lone}=packs(kept);
+    if(!sheets){plainSeen.add(packKey(it,file));it.state='plain';return{docs:0,bytes:0};}
+    const total=docs.reduce((a,d)=>a+d.length,0);
+    if(total+sheets+backs!==src.n)throw new Error(T('звірка не зійшлася: частина сторінок не потрапила в документи','check failed: some pages are not in any document'));
+    if(!total)throw new Error(T('у пачці лише аркуші-розділювачі','the pack has only separator sheets'));
+    const turned=await turnUpright(docs.flat(),n=>say(T(' — перевіряю поворот, сторінка ',' — checking rotation, page ')+n+T(' з ',' of ')+total,0.4+0.2*n/total));
+    const names=packNames(docs,safeName(stem(it.name))),rows=[[T('Файл','File'),T('Сторінок','Pages'),T('Сторінки в пачці','Pages in the pack'),T('Пачка','Pack'),T('Розмір пачки, байтів','Pack size, bytes')]];
+    let done=0;const outs=[];
+    /* спершу готуємо всі документи, потім пишемо: помилка посередині не лишає половини пачки */
+    for(let g=0;g<docs.length;g++){
+      const r=await makePdf(docs[g],names[g],k=>say(T(' — документ ',' — document ')+(g+1)+T(' з ',' of ')+docs.length,0.6+0.4*(done+k+1)/total),stop);
+      if(stopFlag)throw new Error('зупинено');
+      outs.push([names[g]+'.pdf',new Blob([r.bytes],{type:'application/pdf'})]);
+      done+=docs[g].length;rows.push([names[g]+'.pdf',docs[g].length,docs[g].map(p=>p.idx+1).join(' '),it.name,file.size]);
+    }
+    const cell=v=>{let s=String(v);if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"';};
+    /* перелік пишеться останнім: без нього пачка вважається незробленою */
+    outs.push([PACK_LIST,new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\r\n')+'\r\n'],{type:'text/csv'})]);
+    const dir=rootH?await it.dir.h.getDirectoryHandle(it.sub,{create:true}):null,old=[];
+    if(dir)for(const n of names)if(await packTaken(dir,n+'.pdf'))throw new Error(T('у підпапці вже є чужий файл «'+n+'.pdf», не перезаписую','the subfolder already has “'+n+'.pdf” made by another program, not overwriting'));
+    /* документи з попереднього поділу, яких тепер немає: не видаляємо, а називаємо */
+    if(dir)for(const n of it.was||[])if(!names.includes(n.slice(0,-4)))try{await dir.getFileHandle(n);old.push(n);}catch(e){}
+    for(const [n,b] of outs){if(dir)await putBlob(dir,n,b);else zip.file((it.rel?it.rel+'/':'')+it.sub+'/'+n,b);if(n!==PACK_LIST)it.outB+=b.size;}
+    it.state='ok';
+    it.note=T('підпапка «'+it.sub+'»: документів: ','subfolder “'+it.sub+'”: documents: ')+docs.length+T(', сторінок: ',', pages: ')+total+T(', аркушів вилучено: ',', sheets left out: ')+sheets+(backs?T(', порожніх зворотів аркушів вилучено: ',', empty backs of sheets left out: ')+backs:'')+(turned?T(', повернуто сторінок: ',', pages turned: ')+turned:'')+(lone.length?T('. Без сторінок після аркуша: ','. No pages after the sheet: ')+lone.map(x=>'«'+(x.qr||T('без назви','no name'))+'»').join(', '):'')+(old.length?T('. Лишилися від попереднього поділу, перевірте: ','. Left from the previous split, please check: ')+old.join(', '):'');
+    return{docs:docs.length,bytes:it.outB};
+  }finally{dropSrc(src);}
+}
+/* за бажанням: повернути рівно сторінки, де напрям тексту визначено впевнено */
+async function turnUpright(list,say){
+  if(!$('s-turn').checked)return 0;let i=0,n=0;
+  for await(const r of ahead(list.length,k=>inspectItem(list[k]).catch(()=>null))){
+    if(stopFlag)throw new Error('зупинено');
+    const p=list[i++];if(r&&r.up){p.rot=r.up;n++;}say(i);await tick();
+  }
+  return n;
+}
 /* ================= РОЗБИТИ: ОКРЕМІ ФАЙЛИ ================= */
 const grid=$('grid'),status=$('status');
 let pages=[],sources=[],obusy=false,oagain=false;
@@ -2252,7 +2372,7 @@ function parts(list){
   else out.push(list.slice());
   return out;
 }
-function splitUI(){const sp=$('p-split').value;$('f-n').hidden=sp!=='n';$('f-qr').hidden=sp!=='qr';$('f-smb').hidden=sp!=='mb';$('splitHint').textContent=sp==='mb'&&pm()==='size'?T('У режимі «Частинами до X МБ» стиснення «Під розмір файлу» не діє — використовуються роздільність і якість з «Задати якість».','With “Parts of up to X MB”, “Fit a file size” does not apply — resolution and quality from “Set quality” are used.'):T('Кілька частин — одним ZIP.','Several parts are saved as one ZIP.');}
+function splitUI(){const sp=$('p-split').value;$('f-n').hidden=sp!=='n';qrUI();$('f-smb').hidden=sp!=='mb';$('splitHint').textContent=sp==='mb'&&pm()==='size'?T('У режимі «Частинами до X МБ» стиснення «Під розмір файлу» не діє — використовуються роздільність і якість з «Задати якість».','With “Parts of up to X MB”, “Fit a file size” does not apply — resolution and quality from “Set quality” are used.'):T('Кілька частин — одним ZIP.','Several parts are saved as one ZIP.');}
 
 /* прогноз */
 let estTok=0,estT=0,estPending=false;
@@ -2331,7 +2451,7 @@ $('pmake').onclick=async()=>{
     pmsg((ok?T('Готово, звірено сторінок '+n+': ','Done, '+enPl(n,'page')+' checked: '):T('Створено, але не збережено: ','Created but not saved: '))+desc+note+'.');
     const nf=[...new Set(pItems.map(i=>i.src.name))].length;
     if(ok)hist('Зібрано PDF',desc+T(' з '+pl(nf,'файлу','файлів','файлів'),' from '+enPl(nf,'file'))+(pm()==='keep'?'':enhText()));
-  }catch(err){pmsg(err.message==='зупинено'?T('Зупинено.','Stopped.'):T('Помилка: ','Error: ')+(err.message||err));}
+  }catch(err){pmsg(err==='cancel'||err.message==='зупинено'?T('Зупинено.','Stopped.'):T('Помилка: ','Error: ')+(err.message||err));}
   pLock(false);
   if(estPending&&pItems.length)estimateSoon();
 };
@@ -2458,6 +2578,8 @@ function pagesUI(){
 }
 /* ================= аркуші-розділювачі: друк і поділ пачки ================= */
 /* текст у QR починається з SEP: чужі коди на рахунках і чеках пачку не ділять */
+/* група «Аркуші з QR» потрібна лише там, де пачка ділиться */
+function qrUI(){$('b-qr').hidden=!(curView==='pdf-files'&&$('p-split').value==='qr'||curView==='pdf-dir'&&$('s-group').value==='pack');}
 const useQr=()=>$('p-split').value==='qr';
 const isSheet=it=>typeof it.qr==='string'&&it.cut!==false;
 /* пачка → документи: новий починається після аркуша або там, де користувач натиснув ✂. Самі аркуші в PDF не йдуть */

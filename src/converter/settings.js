@@ -1,5 +1,5 @@
 /* ================= налаштування (запам'ятовуються) ================= */
-const ids=['s-fmt','s-tif','s-pdf','s-rec','s-pair','s-q','s-where','s-tpl','s-ex-mode','s-skip','s-src-jpg','s-src-png','s-src-tif','s-group','s-own',...EIDS,'p-dpi','p-q','p-mb','p-page','p-split','p-n','p-smb','p-autobw','s-theme'];
+const ids=['s-fmt','s-tif','s-pdf','s-rec','s-pair','s-q','s-where','s-tpl','s-ex-mode','s-skip','s-src-jpg','s-src-png','s-src-tif','s-group','s-own','s-turn',...EIDS,'p-dpi','p-q','p-mb','p-page','p-split','p-n','p-smb','p-autobw','s-theme'];
 const VIEWS=['split-files','split-dir','pdf-files','pdf-dir','history','settings'];
 const DEF={};ids.forEach(k=>{const e=$(k);DEF[k]=e.type==='checkbox'?e.checked:e.value;});DEF.pm='qual';DEF.view='split-files';DEF.hist=true;
 let curView='split-files';
@@ -52,7 +52,8 @@ function sums(){
   const f=[$('s-tif').checked&&'TIFF',$('s-pdf').checked&&'PDF'].filter(Boolean).join(', ')||T('нічого','nothing');
   $('b-scan-jpg-s').textContent=f+($('s-where').value==='sub'?' → jpg/':'');
   const g=[$('s-src-jpg').checked&&'JPG',$('s-src-png').checked&&'PNG',$('s-src-tif').checked&&'TIFF'].filter(Boolean).join('/')||T('нічого','nothing');
-  $('b-src-pdf-s').textContent=g;
+  $('b-src-pdf-s').textContent=$('s-group').value==='pack'?T('пачки з QR','packs with QR'):g;
+  $('f-src').hidden=$('f-own').hidden=$('s-group').value==='pack';$('f-pack').hidden=$('s-group').value!=='pack';qrUI();
   $('b-scan-s').textContent=($('s-rec').checked?T('підпапки','subfolders'):T('без підпапок','no subfolders'))+' · '+($('s-ex-mode').value==='skip'?T('без повторів','skip finished'):T('перезапис','overwrite'));
   $('b-pdf-s').textContent=pdfModeText();
   const sp=$('p-split').value;$('b-out-s').textContent={none:T('один PDF','one PDF'),n:T('по '+$('p-n').value+' стор.','every '+$('p-n').value+' pages'),each:T('кожна окремо','one per file'),src:T('за файлами','by source file'),qr:T('за аркушами QR','by QR sheets'),mb:T('до '+$('p-smb').value+' МБ','up to '+$('p-smb').value+' MB')}[sp];
@@ -62,6 +63,6 @@ function sums(){
   document.querySelectorAll('[data-mb]').forEach(b=>b.setAttribute('aria-pressed',String(pm()==='size'&&+b.dataset.mb===cm)));
 }
 document.querySelectorAll('[data-tpl]').forEach(b=>b.onclick=()=>{$('s-tpl').value=b.dataset.tpl;example();saveSet();folderDirty();});
-['s-fmt','s-tif','s-pdf','s-rec','s-pair','s-q','s-where','s-tpl','s-ex-mode','s-skip','s-src-jpg','s-src-png','s-src-tif','s-group','s-own'].forEach(k=>$(k).addEventListener('change',()=>{example();saveSet();folderDirty();}));
+['s-fmt','s-tif','s-pdf','s-rec','s-pair','s-q','s-where','s-tpl','s-ex-mode','s-skip','s-src-jpg','s-src-png','s-src-tif','s-group','s-own','s-turn'].forEach(k=>$(k).addEventListener('change',()=>{example();saveSet();folderDirty();}));
 $('s-tpl').addEventListener('input',example);
 

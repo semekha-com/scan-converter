@@ -45,7 +45,7 @@ async function cutAi(){
     }
     if(pack===p&&!ac.signal.aborted){p.pages.forEach(x=>{x.cut=starts.has(x.i);x.skip=!!x.sk;delete x.sk;});note={t:T('Модель запропонувала '+pl(segs().length,'документ','документи','документів')+'. Перегляньте межі перед поділом.','The model suggests '+enPl(segs().length,'document')+'. Look through the borders before splitting.')};}
   }catch(e){if(e.name!=='AbortError')note={bad:true,t:T('Не вдалося: ','Failed: ')+e.message};}
-  running=false;stopRun=null;prog=null;draw();
+  running=false;stopRun=null;prog=null;await released();draw();
 }
 /* PDF ділиться без втрат; сторінки TIFF вкладаються в PDF зображеннями 200 dpi */
 async function doSplit(){

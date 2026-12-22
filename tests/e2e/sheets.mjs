@@ -18,7 +18,7 @@ export async function run() {
     const ctx = await br.newContext({ acceptDownloads: true, locale: 'uk-UA', viewport: { width: 1280, height: 900 } }), p = await ctx.newPage(), w = watch(p, url); p.setDefaultTimeout(45000);
     await p.goto(url); await p.click('[data-view="pdf-files"]'); await p.evaluate(() => { document.getElementById('b-out').open = true; }); await p.selectOption('#p-split', 'qr');
     const grab = async (sel) => { const [d] = await Promise.all([p.waitForEvent('download'), p.click(sel)]); return { name: d.suggestedFilename(), bytes: readFileSync(await d.path()) }; };
-    const print = async (names) => { await p.evaluate(() => { document.getElementById('b-out').open = true; }); await p.fill('#qrNames', names.join('\n')); const r = await grab('#qrMake'); await p.waitForFunction(() => /Готово/.test(document.getElementById('qrMsg').textContent)); return PDFDocument.load(r.bytes); };
+    const print = async (names) => { await p.evaluate(() => { document.getElementById('b-qr').open = true; }); await p.waitForTimeout(100); await p.fill('#qrNames', names.join('\n')); const r = await grab('#qrMake'); await p.waitForFunction(() => /Готово/.test(document.getElementById('qrMsg').textContent)); return PDFDocument.load(r.bytes); };
     const found = () => p.waitForFunction(() => document.querySelectorAll('#pages .pc').length && document.getElementById('pstop').hidden && !/ще не шукали/.test(document.getElementById('packInfo').textContent) && !document.getElementById('pmake').disabled);
     const load = async (files) => { if (await p.locator('#pages .pc').count()) { await p.click('#pclr'); await p.click('#pclr'); } await p.setInputFiles('#pfile', files); await found(); };
     const marks = () => p.evaluate(() => [...document.querySelectorAll('#pages .pc')].map((c) => c.querySelector('.pk')?.textContent || '-').join());
@@ -98,7 +98,7 @@ export async function run() {
     ok(t + `60 documents, ${k - 300} pages: every page in its place`, r === JSON.stringify(want), `sheets found in ${t1} ms · ${(await p.textContent('#pmsg')).slice(-150)}`);
 
     await p.click('[data-lang=en]');
-    const cyr = await p.evaluate(() => [...document.querySelectorAll('#f-qr *, #packInfo, #p-split option')].map((e) => (e.children.length ? '' : e.textContent)).join(' ').replace(/Документ \d+/g, ''));
+    const cyr = await p.evaluate(() => [...document.querySelectorAll('#b-qr *, #packInfo, #p-split option')].map((e) => (e.children.length ? '' : e.textContent)).join(' ').replace(/Документ \d+/g, ''));
     ok(t + 'English: no Cyrillic', !/[а-яіїєґ]/i.test(cyr), cyr.slice(0, 300));
     ok(t + 'no JS errors', w.errs.length === 0, w.errs.join(' | ')); ok(t + 'no external requests', w.ext.length === 0, w.ext.join(' '));
     await br.close();
