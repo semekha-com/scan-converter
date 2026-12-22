@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- AI cabinet, a separate trial page `ai.html`: reads document details with the user's own Anthropic key, checks them, names and sorts the files. Document list with filters and totals, work kept between visits, pack splitting, table rows, counterparties with rules, accuracy report with model comparison, export to Excel, CSV and JSON. The converter itself is unchanged and still has no network access
+- AI cabinet, a separate trial page `ai.html`: reads document details with the user's own Anthropic key, checks them, names and sorts the files. Document list with filters and totals, work kept between visits, pack splitting, table rows, counterparties with rules, accuracy report with model comparison, export to Excel, CSV and JSON, exchange file for BAS Accounting 2.1 with a processing that creates unposted documents (`bas/`, not yet run in a real BAS). The converter itself is unchanged and still has no network access
 
 ## 1.5 — 2026-12-21
 - Network access is blocked by the page itself (Content-Security-Policy); libraries are only the embedded ones, the CDN fallback for very old browsers is gone

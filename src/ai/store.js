@@ -2,7 +2,7 @@
 /* docs — реквізити й стан, files — вміст файлу та сторінки для моделі, parties — довідник */
 let db=null,storeErr='';
 const mem=new Map(); /* коли зберігання вимкнено або браузер його не дозволяє */
-const META=['id','name','size','n','at','st','v','ai','runs','model','lines','edited','ok','out','err','cost','cat','rot'];
+const META=['id','name','size','n','at','st','v','ai','runs','model','lines','edited','ok','out','err','cost','cat','rot','bas'];
 function openDb(){return new Promise((ok,no)=>{
   const r=indexedDB.open('sc_ai',1);
   r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('docs',{keyPath:'id'});d.createObjectStore('files');d.createObjectStore('parties',{keyPath:'id'});};

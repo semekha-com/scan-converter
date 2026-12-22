@@ -7,7 +7,7 @@ async function askDel(list){
 }
 const ACT={
   add:()=>$('files').click(),addDir:()=>$('folder').click(),run:()=>{const p=picked();return run(p.length?p:docs.slice());},stop:()=>stopRun&&stopRun(),
-  saveZip,saveDir,xlsx:()=>exportData('xlsx'),csv:()=>exportData('csv'),json:()=>exportData('json'),
+  saveZip,saveDir,xlsx:()=>exportData('xlsx'),csv:()=>exportData('csv'),json:()=>exportData('json'),bas:exportBas,
   goReview:()=>{const L=links(),d=docs.find(x=>stOf(x,L)==='review');flt={...FLT0,st:'review'};if(d){order=shownDocs().map(x=>x.id);curView='review';openDoc(d);}},
   list:()=>view('docs'),prev:()=>step(-1),nextDoc:()=>step(1),ok:confirmDoc,next,
   manual:()=>{Object.assign(cur,{v:{},ai:null,st:'read',err:'',edited:new Set(),ok:false});saveDoc(cur);drawTb();drawForm();const i=$('form').querySelector('input');if(i)i.focus();},
@@ -83,6 +83,8 @@ document.addEventListener('change',async e=>{
     if(s.pk==='code')v=v.replace(/\D/g,'');if(s.pk==='name'&&!v)v=p.name;
     const twin=s.pk==='code'&&v&&parties.find(x=>x!==p&&x.code===v);if(twin){note={bad:true,t:T('Такий код уже має ','This code already belongs to ')+twin.name+'.'};drawNote();t.value=p.code;return;}
     p[s.pk]=v;if(s.pk==='name'){const a=alias(v);if(a&&!p.alias.includes(a)&&!parties.some(x=>x!==p&&x.alias.includes(a)))p.alias.push(a);}t.value=v;saveParty(p);}
+  else if(s.bas!==undefined&&t.tagName==='SELECT'){set.bas={...set.bas,[s.bas]:t.value};saveSet();}
+  else if(t.id==='basK'&&cur){cur.bas=t.value;writeDoc(cur);}
   else if(s.pc){const p=parties.find(x=>x.id===s.pc);p.check=t.checked;saveParty(p);}
   else if(t.id==='cmpM'){cmpM=t.value;draw();$('cmpM').focus();}
   else if(t.id==='store'){t.disabled=true;try{await setStore(t.checked);storeErr='';}catch(x){fail(x);}draw();if($('store'))$('store').focus();}

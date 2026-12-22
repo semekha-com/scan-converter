@@ -5,7 +5,7 @@ const uid=()=>Date.now().toString(36)+(++did).toString(36)+Math.random().toStrin
 const fields=()=>[...Object.keys(F).filter(k=>set.on.includes(k)).map(k=>({id:k,name:T(F[k].uk,F[k].en),d:F[k].d,req:set.req.includes(k)})),
   ...set.custom.filter(c=>c.name.trim()).map(c=>({id:c.id,name:c.name.trim(),d:c.name.trim()+(c.hint.trim()?'. '+c.hint.trim():''),req:false}))];
 async function addDoc(file){
-  const d={id:uid(),name:file.name,size:file.size,n:0,at:Date.now()+did/1000,st:'new',v:null,ai:null,runs:{},model:'',lines:null,edited:new Set(),ok:false,out:0,err:'',cost:0,cat:'',rot:0};
+  const d={id:uid(),name:file.name,size:file.size,n:0,at:Date.now()+did/1000,st:'new',v:null,ai:null,runs:{},model:'',lines:null,edited:new Set(),ok:false,out:0,err:'',cost:0,cat:'',rot:0,bas:''};
   await putFile(d.id,{buf:await file.arrayBuffer(),type:file.type||''});
   docs.push(d);await writeDoc(d);return d;
 }

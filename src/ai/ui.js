@@ -6,6 +6,7 @@ const VIEWS={
   spend:[()=>T('Витрати','Spending'),()=>T('Орієнтовно, за цінами Anthropic. Точна сума — у вашому рахунку в них.','Approximate, at Anthropic’s prices. The exact amount is on your account with them.')],
   fields:[()=>T('Поля','Fields'),()=>T('Що саме читати з документів.','What to read from the documents.')],
   names:[()=>T('Назви й папки','Names and folders'),()=>T('Як називати файли та куди їх складати.','How to name the files and where to put them.')],
+  bas:[()=>T('1С / BAS','1C / BAS'),()=>T('Файл, з якого обробка створює документи у BAS Бухгалтерії 2.1.','A file from which the processing creates documents in BAS Accounting 2.1.')],
   connect:[()=>T('Підключення й дані','Connection and data'),()=>T('Ваш ключ до моделі. Ми його не бачимо: програма не має сервера.','Your key to the model. We never see it: the app has no server.')]
 };
 const FLT0={st:'act',q:'',type:'',from:'',to:'',by:'at',dir:1,page:0},PER=100;
@@ -26,7 +27,7 @@ function shell(){
   document.documentElement.lang=lang;document.title=T('Кабінет ШІ','AI cabinet')+' — Semekha Scan Converter';
   $('skip').textContent=T('Перейти до основного вмісту','Skip to main content');$('brandS').textContent=T('Кабінет ШІ','AI cabinet');
   $('side').setAttribute('aria-label',T('Меню програми','App menu'));$('nav').setAttribute('aria-label',T('Розділи','Sections'));
-  $('nav').innerHTML='<div class="nh">'+T('Робота','Work')+'</div>'+['docs','parties','quality','spend'].map(nav).join('')+'<div class="nh">'+T('Налаштування','Settings')+'</div>'+['fields','names','connect'].map(nav).join('')+'<div class="nh">'+T('Інше','Other')+'</div><a href="index.html">'+T('← Конвертер без ШІ','← Converter without AI')+'</a>';
+  $('nav').innerHTML='<div class="nh">'+T('Робота','Work')+'</div>'+['docs','parties','quality','spend'].map(nav).join('')+'<div class="nh">'+T('Налаштування','Settings')+'</div>'+['fields','names','bas','connect'].map(nav).join('')+'<div class="nh">'+T('Інше','Other')+'</div><a href="index.html">'+T('← Конвертер без ШІ','← Converter without AI')+'</a>';
   $('meta').textContent=T('Сторінки документів надсилаються моделі лише після вашої згоди.','Document pages go to the model only after you agree.');
   document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lang===lang)));
   if(curView==='review'){$('vt').textContent=cur?cur.name:'';$('vd').textContent=T('Звірте поля зі сканом і підтвердьте.','Compare the fields with the scan and confirm.');}
@@ -37,7 +38,7 @@ function view(v,keepNote){if(v!=='split')closePack();if(v!=='review')dropImgs();
 function draw(){
   drawTb();
   if(curView==='docs')drawDocs();else if(curView==='review')drawReview();else if(curView==='split'){$('work').innerHTML=NOTE+'<div id="pack"></div>';drawPack();}
-  else{$('work').innerHTML=NOTE+({parties:vParties,quality:vQuality,fields:vFields,names:vNames,spend:vSpend,connect:vConnect})[curView]();if(curView==='connect')drawUsage();}
+  else{$('work').innerHTML=NOTE+({parties:vParties,quality:vQuality,fields:vFields,names:vNames,bas:vBas,spend:vSpend,connect:vConnect})[curView]();if(curView==='connect')drawUsage();}
   drawNote();
 }
 /* часті зміни під час читання малюємо не частіше ніж 8 разів на секунду */
@@ -49,7 +50,7 @@ function soon(d){soonSet.add(d);if(soonT)return;soonT=setTimeout(()=>{soonT=0;co
 
 /* ================= панель дій ================= */
 const menu=(t,items)=>'<details class="menu"><summary>'+t+'</summary><div>'+items+'</div></details>';
-const exportMenu=dis=>dis?'':menu(T('Вивантажити реєстр','Export register'),btn('xlsx','Excel (.xlsx)')+btn('csv','CSV')+btn('json','JSON'));
+const exportMenu=dis=>dis?'':menu(T('Вивантажити','Export'),btn('xlsx','Excel (.xlsx)')+btn('csv','CSV')+btn('json','JSON')+btn('bas',T('1С / BAS','1C / BAS')));
 const stopBtn=()=>btn('stop',T('Зупинити','Stop')+(prog&&prog.of>1?' · '+prog.n+T(' з ',' of ')+prog.of:''),'dang',false,'Esc');
 const back=()=>btn('list',T('← До списку','← To the list'));
 function drawTb(){
@@ -78,7 +79,7 @@ const inTab=(s,t)=>t==='all'||(t==='act'?s!=='out':t==='new'?s==='new'||s==='wor
 function colDefs(){
   const c={};for(const f of fields())c[f.id]={n:f.name,num:MONEY.includes(f.id),v:d=>f.id==='party'?partyName(d):(d.v&&d.v[f.id])||''};
   c.cat={n:T('Категорія','Category'),v:catOf};c.pages={n:T('Сторінок','Pages'),num:true,v:d=>d.n||''};c.added={n:T('Додано','Added'),v:d=>new Date(d.at).toLocaleDateString('sv-SE')};
-  c.cost={n:T('Витрачено','Spent'),num:true,v:d=>d.cost?usd(d.cost):'',s:d=>d.cost||0};c.note={n:T('Зауваження','Notes')};return c;
+  c.cost={n:T('Витрачено','Spent'),num:true,v:d=>d.cost?usd(d.cost):'',s:d=>d.cost||0};c.bas={n:T('Документ у BAS','Document in BAS'),v:d=>d.v?BASK[basKind(d)]():''};c.note={n:T('Зауваження','Notes')};return c;
 }
 const issueText=(d,L)=>check(d,L).map(i=>(L.fl.find(f=>f.id===i.f)||{name:T('Рядки','Rows')}).name+': '+i.t).join('; ');
 let stCache=new Map();
@@ -158,7 +159,7 @@ function drawForm(){
   const d=cur,f=$('form');if(!f)return;
   if(!d.v){f.innerHTML=(d.err?'<p class="note bad">'+esc(d.err)+'</p>':'<p class="msg">'+(d.st==='work'?T('Модель читає документ…','The model is reading the document…'):T('Ще не прочитано.','Not read yet.'))+'</p>')+'<div class="btns">'+btn('manual',T('Заповнити вручну','Fill in by hand'),'',d.st==='work')+'</div>';drawLines();return;}
   f.innerHTML='<div class="fg">'+fields().map(x=>'<label class="fl'+(x.id==='party'||x.id==='type'?' w':'')+'">'+esc(x.name)+'<input type="text" data-f="'+x.id+'" value="'+esc(d.v[x.id]||'')+'"'+(x.id==='date'?' placeholder="2026-12-31"':x.id==='type'?' list="types"':'')+' autocomplete="off" spellcheck="false" aria-describedby="i-'+x.id+'"><span class="iss" id="i-'+x.id+'"></span></label>').join('')+
-    '<label class="fl w">'+T('Категорія','Category')+'<input type="text" id="cat" value="'+esc(d.cat||'')+'" list="cats" maxlength="100" autocomplete="off" placeholder="'+esc((findParty(d.v)||{}).cat||T('Наприклад: Оренда','For example: Rent'))+'"></label></div>'+
+    '<label class="fl w">'+T('Категорія','Category')+'<input type="text" id="cat" value="'+esc(d.cat||'')+'" list="cats" maxlength="100" autocomplete="off" placeholder="'+esc((findParty(d.v)||{}).cat||T('Наприклад: Оренда','For example: Rent'))+'"></label><label class="fl w">'+T('Документ у BAS','Document in BAS')+'<select id="basK">'+opt('',T('За типом: ','By type: ')+BASK[basOf(d.v.type)](),d.bas||'')+Object.entries(BASK).map(([k,n])=>opt(k,n(),d.bas||'')).join('')+'</select></label></div>'+
     '<datalist id="types">'+set.types.split(',').map(t=>'<option value="'+esc(t.trim())+'">').join('')+'</datalist><datalist id="cats">'+cats().map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist>'+
     '<div class="out" id="oname"></div><div class="btns">'+'<button type="button" class="pri" data-act="ok" id="okb" title="Ctrl+Enter"></button>'+btn('next',T('Наступний на перевірку','Next to check'))+'</div><p class="hint" id="okh"></p>'+
     (d.model?'<p class="hint">'+T('Прочитала модель ','Read by ')+esc((MODELS[d.model]||{name:d.model}).name)+', '+usd(d.cost)+(d.edited.size?T('. Виправлено полів: ','. Fields corrected: ')+d.edited.size:'')+'</p>':'');

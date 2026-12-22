@@ -27,7 +27,7 @@ const F={
 const MONEY=['net','vat','total'];
 const TYPES={uk:'Рахунок, Акт, Видаткова накладна, Податкова накладна, ТТН, Договір, Додаткова угода, Довіреність, Чек, Інше',en:'Invoice, Act, Delivery note, Tax invoice, Waybill, Contract, Amendment, Power of attorney, Receipt, Other'};
 const NAME={uk:'{контрагент}_{тип}_{номер}_{дата}',en:'{party}_{type}_{number}_{date}'},DIR={uk:'{контрагент}/{рік}',en:'{party}/{year}'};
-const defs=()=>({model:'claude-opus-5-6',effort:'medium',pages:'ends',deskew:true,own:'',types:TYPES[lang],on:Object.keys(F).filter(k=>!['contract','currency'].includes(k)),req:['type','number','date','party'],custom:[],name:NAME[lang],dir:DIR[lang],limit:2,lines:false,store:true,days:0,cols:['type','number','date','party','total','note']});
+const defs=()=>({model:'claude-opus-5-6',effort:'medium',pages:'ends',deskew:true,own:'',types:TYPES[lang],on:Object.keys(F).filter(k=>!['contract','currency'].includes(k)),req:['type','number','date','party'],custom:[],name:NAME[lang],dir:DIR[lang],limit:2,lines:false,bas:{},store:true,days:0,cols:['type','number','date','party','total','note']});
 /* беремо лише відомі параметри правильного типу */
 function mergeSet(v){
   const o=defs();if(!v||typeof v!=='object')return o;
@@ -35,6 +35,7 @@ function mergeSet(v){
   if(!MODELS[o.model])o.model='claude-opus-5-6';if(!['ends','first','all'].includes(o.pages))o.pages='ends';if(!['low','medium','high'].includes(o.effort))o.effort='medium';
   for(const k of ['on','req','cols'])o[k]=o[k].filter(x=>typeof x==='string');if(!(o.limit>0))o.limit=2;
   o.custom=o.custom.filter(c=>c&&/^x\d+$/.test(c.id)).slice(0,10).map(c=>({id:c.id,name:String(c.name||''),hint:String(c.hint||'')}));
+  o.bas=Object.fromEntries(Object.entries(o.bas||{}).filter(([k,x])=>typeof x==='string').slice(0,100));
   return o;
 }
 let set=(()=>{try{return mergeSet(JSON.parse(localStorage.getItem('sc_ai')||'null'));}catch(e){return defs();}})();

@@ -203,7 +203,7 @@ dialog .btns{justify-content:flex-end}
 .th{display:flex;flex-wrap:wrap;gap:10px}.sg{border-bottom:1px solid var(--line);padding-bottom:14px}.sg:first-of-type h2{margin-top:0}
 .pg{width:150px;display:flex;flex-direction:column;gap:5px;font-size:12.5px}.pg img{width:100%;height:190px;object-fit:contain;background:var(--card);border:1px solid var(--line);border-radius:6px}.pg.off img{opacity:.3}
 .pg button{min-height:28px;font-size:12px;padding:0 6px;justify-content:center}.pg button[aria-pressed=true]{background:var(--accs);border-color:var(--acc-t);color:var(--acc-t);font-weight:600}
-.cmp select{width:auto}
+.cmp select{width:auto}.card ol{margin:0;padding-left:20px;font-size:13.5px}.card li{margin:4px 0}
 body.over .grid{outline:3px dashed var(--acc-t);outline-offset:3px}
 @media(max-width:900px){.rv{grid-template-columns:minmax(0,1fr)}.vp{max-height:60vh;min-height:0}}
 @media(max-width:760px){.menu>div{right:auto;left:0}.fb .menu{margin-left:0}.tb input[type=text]{width:100%}}
@@ -455,7 +455,7 @@ const F={
 const MONEY=['net','vat','total'];
 const TYPES={uk:'Рахунок, Акт, Видаткова накладна, Податкова накладна, ТТН, Договір, Додаткова угода, Довіреність, Чек, Інше',en:'Invoice, Act, Delivery note, Tax invoice, Waybill, Contract, Amendment, Power of attorney, Receipt, Other'};
 const NAME={uk:'{контрагент}_{тип}_{номер}_{дата}',en:'{party}_{type}_{number}_{date}'},DIR={uk:'{контрагент}/{рік}',en:'{party}/{year}'};
-const defs=()=>({model:'claude-opus-5-6',effort:'medium',pages:'ends',deskew:true,own:'',types:TYPES[lang],on:Object.keys(F).filter(k=>!['contract','currency'].includes(k)),req:['type','number','date','party'],custom:[],name:NAME[lang],dir:DIR[lang],limit:2,lines:false,store:true,days:0,cols:['type','number','date','party','total','note']});
+const defs=()=>({model:'claude-opus-5-6',effort:'medium',pages:'ends',deskew:true,own:'',types:TYPES[lang],on:Object.keys(F).filter(k=>!['contract','currency'].includes(k)),req:['type','number','date','party'],custom:[],name:NAME[lang],dir:DIR[lang],limit:2,lines:false,bas:{},store:true,days:0,cols:['type','number','date','party','total','note']});
 /* беремо лише відомі параметри правильного типу */
 function mergeSet(v){
   const o=defs();if(!v||typeof v!=='object')return o;
@@ -463,6 +463,7 @@ function mergeSet(v){
   if(!MODELS[o.model])o.model='claude-opus-5-6';if(!['ends','first','all'].includes(o.pages))o.pages='ends';if(!['low','medium','high'].includes(o.effort))o.effort='medium';
   for(const k of ['on','req','cols'])o[k]=o[k].filter(x=>typeof x==='string');if(!(o.limit>0))o.limit=2;
   o.custom=o.custom.filter(c=>c&&/^x\d+$/.test(c.id)).slice(0,10).map(c=>({id:c.id,name:String(c.name||''),hint:String(c.hint||'')}));
+  o.bas=Object.fromEntries(Object.entries(o.bas||{}).filter(([k,x])=>typeof x==='string').slice(0,100));
   return o;
 }
 let set=(()=>{try{return mergeSet(JSON.parse(localStorage.getItem('sc_ai')||'null'));}catch(e){return defs();}})();
@@ -497,7 +498,7 @@ function est(list,m=set.model){const r=real[m],k=r&&r.guess?r.usd/r.guess:1;retu
 /* docs — реквізити й стан, files — вміст файлу та сторінки для моделі, parties — довідник */
 let db=null,storeErr='';
 const mem=new Map(); /* коли зберігання вимкнено або браузер його не дозволяє */
-const META=['id','name','size','n','at','st','v','ai','runs','model','lines','edited','ok','out','err','cost','cat','rot'];
+const META=['id','name','size','n','at','st','v','ai','runs','model','lines','edited','ok','out','err','cost','cat','rot','bas'];
 function openDb(){return new Promise((ok,no)=>{
   const r=indexedDB.open('sc_ai',1);
   r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('docs',{keyPath:'id'});d.createObjectStore('files');d.createObjectStore('parties',{keyPath:'id'});};
@@ -554,7 +555,7 @@ const uid=()=>Date.now().toString(36)+(++did).toString(36)+Math.random().toStrin
 const fields=()=>[...Object.keys(F).filter(k=>set.on.includes(k)).map(k=>({id:k,name:T(F[k].uk,F[k].en),d:F[k].d,req:set.req.includes(k)})),
   ...set.custom.filter(c=>c.name.trim()).map(c=>({id:c.id,name:c.name.trim(),d:c.name.trim()+(c.hint.trim()?'. '+c.hint.trim():''),req:false}))];
 async function addDoc(file){
-  const d={id:uid(),name:file.name,size:file.size,n:0,at:Date.now()+did/1000,st:'new',v:null,ai:null,runs:{},model:'',lines:null,edited:new Set(),ok:false,out:0,err:'',cost:0,cat:'',rot:0};
+  const d={id:uid(),name:file.name,size:file.size,n:0,at:Date.now()+did/1000,st:'new',v:null,ai:null,runs:{},model:'',lines:null,edited:new Set(),ok:false,out:0,err:'',cost:0,cat:'',rot:0,bas:''};
   await putFile(d.id,{buf:await file.arrayBuffer(),type:file.type||''});
   docs.push(d);await writeDoc(d);return d;
 }
@@ -993,6 +994,82 @@ async function loadSetup(f){
   note={t:T('Налаштування завантажено, контрагентів: ','Settings loaded, counterparties: ')+n+'.'};
 }
 
+/* ================= обмін з BAS / 1С ================= */
+/* файл читає обробка bas/ScanConverterBAS; опис формату — bas/README.md */
+const BASK={
+  'receipt.goods':()=>T('Надходження: товари','Goods receipt'),
+  'receipt.services':()=>T('Надходження: послуги','Services receipt'),
+  'supplier_invoice.goods':()=>T('Рахунок від постачальника','Supplier invoice'),
+  'sale.goods':()=>T('Реалізація: товари','Sale of goods'),
+  'sale.services':()=>T('Реалізація: послуги','Sale of services'),
+  'customer_invoice.goods':()=>T('Рахунок покупцю','Customer invoice'),
+  '-':()=>T('Не вивантажувати','Do not export')
+};
+/* поки людина не обрала сама: за назвою типу, як для документів від постачальника */
+function basGuess(t){
+  const s=String(t||'').toLowerCase();
+  if(/податков|ттн|товарно-транспорт|tax invoice|waybill/.test(s))return'-';
+  if(/накладна|delivery note/.test(s))return'receipt.goods';
+  if(/(^|\s)акт|^act/.test(s))return'receipt.services';
+  if(/рахунок|invoice/.test(s))return'supplier_invoice.goods';
+  return'-';
+}
+const basOf=t=>BASK[set.bas[t]]?set.bas[t]:basGuess(t);
+const basKind=d=>BASK[d.bas]?d.bas:basOf(d.v&&d.v.type);
+const r2=x=>Math.round(+(x*100).toFixed(6))/100,near=(a,b,e)=>Math.abs(a-b)<=e+1e-9;
+/* рядки, ставка й ПДВ: рахуємо тут, щоб в обробці лишилося тільки записати */
+function basSums(d){
+  const v=d.v,n=x=>{const y=num(x||'');return x&&!isNaN(y)?y:null;};
+  let total=n(v.total),net=n(v.net),vat=n(v.vat);
+  if(vat===null&&net!==null&&total!==null)vat=r2(total-net);
+  if(total===null&&net!==null)total=r2(net+(vat||0));
+  const src=(d.lines||[]).map(l=>{const q=n(l.qty),p=n(l.price),s=n(l.sum);return{name:l.name||'',unit:l.unit||'',qty:q,price:p,sum:s!==null?s:q!==null&&p!==null?r2(q*p):null};}).filter(l=>l.sum!==null&&(l.name||l.sum));
+  const base=total===null?null:r2(total-(vat||0)),e=.02+.005*src.length;
+  /* ставку визначаємо лише коли вона одна на весь документ; 0 у документі — і «0%», і «без ПДВ», тож не вгадуємо */
+  let rate=null;
+  if(vat===null)rate=total===null?null:'none';
+  else if(vat>0&&base>0){const r=[20,14,7].find(x=>near(base*x/100,vat,e));if(r)rate=String(r);}
+  const all=r2(src.reduce((s,l)=>s+l.sum,0));let inc=false;
+  if(!src.length){
+    if(total===null)return{rows:[],rate,inc,total,vat,ok:false};
+    src.push({name:'',unit:'',qty:1,price:total,sum:total});inc=!!vat;
+  }else if(vat&&total!==null)inc=near(all,total,e)&&!near(all,base,e);
+  const sum=r2(src.reduce((s,l)=>s+l.sum,0)),ok=total===null||near(sum,inc||!vat?total:base,e);
+  const k=rate===null||rate==='none'?0:+rate;let left=vat||0;
+  /* копійки округлення забирає останній рядок */
+  const rows=src.map((l,i)=>{let t=k?r2(inc?l.sum*k/(100+k):l.sum*k/100):0;if(k&&ok&&i===src.length-1)t=r2(left);left=r2(left-t);return{...l,rate,vat:rate===null?null:t};});
+  return{rows,rate,inc,total:total===null?r2(sum+(inc?0:vat||0)):total,vat,ok};
+}
+function basDoc(d,file){
+  const v=d.v,s=basSums(d),p=findParty(v),[kind,table]=basKind(d).split('.'),code=v.code||(p&&p.code)||'';
+  return{id:d.id,kind,table,file,type:v.type||'',number:v.number||'',date:isDate(v.date||'')?v.date:'',
+    party:{name:partyName(d),short:shortParty(partyName(d)),code},contract:v.contract||'',currency:(v.currency||'UAH').toUpperCase(),category:catOf(d),
+    total:s.total,vat:s.vat,vat_included:s.inc,sums_match:s.ok,rows:s.rows};
+}
+/* вивантажуємо лише перевірене: вибране або те, що у списку */
+async function exportBas(){
+  const p=picked(),src=p.length?p:shownDocs(),L=links();
+  const list=src.filter(d=>['ready','done','out'].includes(stOf(d,L))&&basKind(d)!=='-');
+  if(!list.length)throw new Error(T('немає перевірених документів, які можна вивантажити в BAS. Відповідність типів — у розділі «1С / BAS».','no checked documents that can go to BAS. Types are matched in “1C / BAS”.'));
+  const by=new Map(plan(list).map(x=>[x.d,(x.dir?x.dir+'/':'')+x.name]));
+  const own=set.own.split(/\D+/).filter(x=>/^(\d{8}|\d{10})$/.test(x));
+  await save('bas_'+today()+'.json',new Blob([JSON.stringify({format:'scan-converter-bas',version:1,created:new Date().toISOString().slice(0,19),own,documents:list.map(d=>basDoc(d,by.get(d)))},null,1)],{type:'application/json'}));
+  note={t:T('Файл для BAS: '+pl(list.length,'документ','документи','документів'),'File for BAS: '+enPl(list.length,'document'))+'.'+
+    (src.length>list.length?T(' Не потрапили (не перевірені або «Не вивантажувати»): ',' Left out (not checked or “Do not export”): ')+(src.length-list.length)+'.':'')+
+    T(' Відкрийте його обробкою ScanConverterBAS.',' Open it with the ScanConverterBAS processing.')};
+  drawNote();
+}
+const basTypes=()=>[...new Set([...set.types.split(/[,;\n]+/).map(s=>s.trim()),...docs.map(d=>d.v&&d.v.type)].filter(Boolean))].slice(0,60);
+function vBas(){
+  const own=set.own.split(/\D+/).some(x=>/^(\d{8}|\d{10})$/.test(x));
+  return'<div class="set"><div class="card wide"><h2>'+T('Який документ створювати','Which document to create')+'</h2><div class="scr"><table><thead><tr><th>'+T('Тип у скані','Type on the scan')+'</th><th>'+T('Документ у BAS','Document in BAS')+'</th></tr></thead><tbody>'+
+    basTypes().map(t=>'<tr><td>'+esc(t)+'</td><td><select data-bas="'+esc(t)+'" aria-label="'+T('Документ у BAS: ','Document in BAS: ')+esc(t)+'">'+Object.entries(BASK).map(([k,n])=>opt(k,n(),basOf(t))).join('')+'</select></td></tr>').join('')+
+    '</tbody></table></div><p class="hint">'+T('Для окремого документа можна обрати інше на екрані перевірки.','You can choose another one for a single document on the checking screen.')+'</p></div>'+
+    '<div class="card"><h2>'+T('Як це працює','How it works')+'</h2><ol><li>'+T('У «Документах» натисніть «Вивантажити», потім «1С / BAS». Збережеться файл.','In “Documents” press “Export”, then “1C / BAS”. A file is saved.')+'</li><li>'+T('У BAS відкрийте обробку ScanConverterBAS і оберіть цей файл.','In BAS open the ScanConverterBAS processing and choose the file.')+'</li><li>'+T('Перевірте контрагентів і натисніть «Створити документи».','Check the counterparties and press “Create documents”.')+'</li></ol><p>'+T('Документи записуються без проведення. Проводить бухгалтер.','Documents are written unposted. The accountant posts them.')+'</p><p>'+T('У справжній BAS обробку ще не запускали. Почніть із копії бази.','The processing has not been run in a real BAS yet. Start with a copy of the database.')+'</p></div>'+
+    '<div class="card"><h2>'+T('Щоб документи були повними','To get complete documents')+'</h2><p>'+(own?T('Код вашої фірми вказано: обробка знайде організацію сама.','Your company code is set: the processing finds the organization itself.'):T('Вкажіть код вашої фірми в «Полях», інакше організацію доведеться обрати в обробці.','Give your company code in “Fields”, otherwise the organization is chosen in the processing.'))+'</p><p>'+
+    (set.lines?T('Рядки таблиці читаються.','Table rows are read.'):T('Рядки таблиці не читаються: документ матиме один рядок на всю суму. Увімкніть їх у «Полях».','Table rows are not read: the document gets one row for the whole amount. Turn them on in “Fields”.'))+'</p></div></div>';
+}
+
 /* ================= налаштування ================= */
 function vFields(){
   return '<div class="set"><div class="card wide"><h2>'+T('Основні поля','Main fields')+'</h2><div class="scr"><table><thead><tr><th>'+T('Поле','Field')+'</th><th class="c">'+T('Читати','Read')+'</th><th class="c">'+T('Обов’язкове','Required')+'</th></tr></thead><tbody>'+
@@ -1051,6 +1128,7 @@ const VIEWS={
   spend:[()=>T('Витрати','Spending'),()=>T('Орієнтовно, за цінами Anthropic. Точна сума — у вашому рахунку в них.','Approximate, at Anthropic’s prices. The exact amount is on your account with them.')],
   fields:[()=>T('Поля','Fields'),()=>T('Що саме читати з документів.','What to read from the documents.')],
   names:[()=>T('Назви й папки','Names and folders'),()=>T('Як називати файли та куди їх складати.','How to name the files and where to put them.')],
+  bas:[()=>T('1С / BAS','1C / BAS'),()=>T('Файл, з якого обробка створює документи у BAS Бухгалтерії 2.1.','A file from which the processing creates documents in BAS Accounting 2.1.')],
   connect:[()=>T('Підключення й дані','Connection and data'),()=>T('Ваш ключ до моделі. Ми його не бачимо: програма не має сервера.','Your key to the model. We never see it: the app has no server.')]
 };
 const FLT0={st:'act',q:'',type:'',from:'',to:'',by:'at',dir:1,page:0},PER=100;
@@ -1071,7 +1149,7 @@ function shell(){
   document.documentElement.lang=lang;document.title=T('Кабінет ШІ','AI cabinet')+' — Semekha Scan Converter';
   $('skip').textContent=T('Перейти до основного вмісту','Skip to main content');$('brandS').textContent=T('Кабінет ШІ','AI cabinet');
   $('side').setAttribute('aria-label',T('Меню програми','App menu'));$('nav').setAttribute('aria-label',T('Розділи','Sections'));
-  $('nav').innerHTML='<div class="nh">'+T('Робота','Work')+'</div>'+['docs','parties','quality','spend'].map(nav).join('')+'<div class="nh">'+T('Налаштування','Settings')+'</div>'+['fields','names','connect'].map(nav).join('')+'<div class="nh">'+T('Інше','Other')+'</div><a href="index.html">'+T('← Конвертер без ШІ','← Converter without AI')+'</a>';
+  $('nav').innerHTML='<div class="nh">'+T('Робота','Work')+'</div>'+['docs','parties','quality','spend'].map(nav).join('')+'<div class="nh">'+T('Налаштування','Settings')+'</div>'+['fields','names','bas','connect'].map(nav).join('')+'<div class="nh">'+T('Інше','Other')+'</div><a href="index.html">'+T('← Конвертер без ШІ','← Converter without AI')+'</a>';
   $('meta').textContent=T('Сторінки документів надсилаються моделі лише після вашої згоди.','Document pages go to the model only after you agree.');
   document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lang===lang)));
   if(curView==='review'){$('vt').textContent=cur?cur.name:'';$('vd').textContent=T('Звірте поля зі сканом і підтвердьте.','Compare the fields with the scan and confirm.');}
@@ -1082,7 +1160,7 @@ function view(v,keepNote){if(v!=='split')closePack();if(v!=='review')dropImgs();
 function draw(){
   drawTb();
   if(curView==='docs')drawDocs();else if(curView==='review')drawReview();else if(curView==='split'){$('work').innerHTML=NOTE+'<div id="pack"></div>';drawPack();}
-  else{$('work').innerHTML=NOTE+({parties:vParties,quality:vQuality,fields:vFields,names:vNames,spend:vSpend,connect:vConnect})[curView]();if(curView==='connect')drawUsage();}
+  else{$('work').innerHTML=NOTE+({parties:vParties,quality:vQuality,fields:vFields,names:vNames,bas:vBas,spend:vSpend,connect:vConnect})[curView]();if(curView==='connect')drawUsage();}
   drawNote();
 }
 /* часті зміни під час читання малюємо не частіше ніж 8 разів на секунду */
@@ -1094,7 +1172,7 @@ function soon(d){soonSet.add(d);if(soonT)return;soonT=setTimeout(()=>{soonT=0;co
 
 /* ================= панель дій ================= */
 const menu=(t,items)=>'<details class="menu"><summary>'+t+'</summary><div>'+items+'</div></details>';
-const exportMenu=dis=>dis?'':menu(T('Вивантажити реєстр','Export register'),btn('xlsx','Excel (.xlsx)')+btn('csv','CSV')+btn('json','JSON'));
+const exportMenu=dis=>dis?'':menu(T('Вивантажити','Export'),btn('xlsx','Excel (.xlsx)')+btn('csv','CSV')+btn('json','JSON')+btn('bas',T('1С / BAS','1C / BAS')));
 const stopBtn=()=>btn('stop',T('Зупинити','Stop')+(prog&&prog.of>1?' · '+prog.n+T(' з ',' of ')+prog.of:''),'dang',false,'Esc');
 const back=()=>btn('list',T('← До списку','← To the list'));
 function drawTb(){
@@ -1123,7 +1201,7 @@ const inTab=(s,t)=>t==='all'||(t==='act'?s!=='out':t==='new'?s==='new'||s==='wor
 function colDefs(){
   const c={};for(const f of fields())c[f.id]={n:f.name,num:MONEY.includes(f.id),v:d=>f.id==='party'?partyName(d):(d.v&&d.v[f.id])||''};
   c.cat={n:T('Категорія','Category'),v:catOf};c.pages={n:T('Сторінок','Pages'),num:true,v:d=>d.n||''};c.added={n:T('Додано','Added'),v:d=>new Date(d.at).toLocaleDateString('sv-SE')};
-  c.cost={n:T('Витрачено','Spent'),num:true,v:d=>d.cost?usd(d.cost):'',s:d=>d.cost||0};c.note={n:T('Зауваження','Notes')};return c;
+  c.cost={n:T('Витрачено','Spent'),num:true,v:d=>d.cost?usd(d.cost):'',s:d=>d.cost||0};c.bas={n:T('Документ у BAS','Document in BAS'),v:d=>d.v?BASK[basKind(d)]():''};c.note={n:T('Зауваження','Notes')};return c;
 }
 const issueText=(d,L)=>check(d,L).map(i=>(L.fl.find(f=>f.id===i.f)||{name:T('Рядки','Rows')}).name+': '+i.t).join('; ');
 let stCache=new Map();
@@ -1203,7 +1281,7 @@ function drawForm(){
   const d=cur,f=$('form');if(!f)return;
   if(!d.v){f.innerHTML=(d.err?'<p class="note bad">'+esc(d.err)+'</p>':'<p class="msg">'+(d.st==='work'?T('Модель читає документ…','The model is reading the document…'):T('Ще не прочитано.','Not read yet.'))+'</p>')+'<div class="btns">'+btn('manual',T('Заповнити вручну','Fill in by hand'),'',d.st==='work')+'</div>';drawLines();return;}
   f.innerHTML='<div class="fg">'+fields().map(x=>'<label class="fl'+(x.id==='party'||x.id==='type'?' w':'')+'">'+esc(x.name)+'<input type="text" data-f="'+x.id+'" value="'+esc(d.v[x.id]||'')+'"'+(x.id==='date'?' placeholder="2026-12-31"':x.id==='type'?' list="types"':'')+' autocomplete="off" spellcheck="false" aria-describedby="i-'+x.id+'"><span class="iss" id="i-'+x.id+'"></span></label>').join('')+
-    '<label class="fl w">'+T('Категорія','Category')+'<input type="text" id="cat" value="'+esc(d.cat||'')+'" list="cats" maxlength="100" autocomplete="off" placeholder="'+esc((findParty(d.v)||{}).cat||T('Наприклад: Оренда','For example: Rent'))+'"></label></div>'+
+    '<label class="fl w">'+T('Категорія','Category')+'<input type="text" id="cat" value="'+esc(d.cat||'')+'" list="cats" maxlength="100" autocomplete="off" placeholder="'+esc((findParty(d.v)||{}).cat||T('Наприклад: Оренда','For example: Rent'))+'"></label><label class="fl w">'+T('Документ у BAS','Document in BAS')+'<select id="basK">'+opt('',T('За типом: ','By type: ')+BASK[basOf(d.v.type)](),d.bas||'')+Object.entries(BASK).map(([k,n])=>opt(k,n(),d.bas||'')).join('')+'</select></label></div>'+
     '<datalist id="types">'+set.types.split(',').map(t=>'<option value="'+esc(t.trim())+'">').join('')+'</datalist><datalist id="cats">'+cats().map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist>'+
     '<div class="out" id="oname"></div><div class="btns">'+'<button type="button" class="pri" data-act="ok" id="okb" title="Ctrl+Enter"></button>'+btn('next',T('Наступний на перевірку','Next to check'))+'</div><p class="hint" id="okh"></p>'+
     (d.model?'<p class="hint">'+T('Прочитала модель ','Read by ')+esc((MODELS[d.model]||{name:d.model}).name)+', '+usd(d.cost)+(d.edited.size?T('. Виправлено полів: ','. Fields corrected: ')+d.edited.size:'')+'</p>':'');
@@ -1282,7 +1360,7 @@ async function askDel(list){
 }
 const ACT={
   add:()=>$('files').click(),addDir:()=>$('folder').click(),run:()=>{const p=picked();return run(p.length?p:docs.slice());},stop:()=>stopRun&&stopRun(),
-  saveZip,saveDir,xlsx:()=>exportData('xlsx'),csv:()=>exportData('csv'),json:()=>exportData('json'),
+  saveZip,saveDir,xlsx:()=>exportData('xlsx'),csv:()=>exportData('csv'),json:()=>exportData('json'),bas:exportBas,
   goReview:()=>{const L=links(),d=docs.find(x=>stOf(x,L)==='review');flt={...FLT0,st:'review'};if(d){order=shownDocs().map(x=>x.id);curView='review';openDoc(d);}},
   list:()=>view('docs'),prev:()=>step(-1),nextDoc:()=>step(1),ok:confirmDoc,next,
   manual:()=>{Object.assign(cur,{v:{},ai:null,st:'read',err:'',edited:new Set(),ok:false});saveDoc(cur);drawTb();drawForm();const i=$('form').querySelector('input');if(i)i.focus();},
@@ -1358,6 +1436,8 @@ document.addEventListener('change',async e=>{
     if(s.pk==='code')v=v.replace(/\D/g,'');if(s.pk==='name'&&!v)v=p.name;
     const twin=s.pk==='code'&&v&&parties.find(x=>x!==p&&x.code===v);if(twin){note={bad:true,t:T('Такий код уже має ','This code already belongs to ')+twin.name+'.'};drawNote();t.value=p.code;return;}
     p[s.pk]=v;if(s.pk==='name'){const a=alias(v);if(a&&!p.alias.includes(a)&&!parties.some(x=>x!==p&&x.alias.includes(a)))p.alias.push(a);}t.value=v;saveParty(p);}
+  else if(s.bas!==undefined&&t.tagName==='SELECT'){set.bas={...set.bas,[s.bas]:t.value};saveSet();}
+  else if(t.id==='basK'&&cur){cur.bas=t.value;writeDoc(cur);}
   else if(s.pc){const p=parties.find(x=>x.id===s.pc);p.check=t.checked;saveParty(p);}
   else if(t.id==='cmpM'){cmpM=t.value;draw();$('cmpM').focus();}
   else if(t.id==='store'){t.disabled=true;try{await setStore(t.checked);storeErr='';}catch(x){fail(x);}draw();if($('store'))$('store').focus();}

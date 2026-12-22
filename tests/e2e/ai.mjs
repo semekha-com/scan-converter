@@ -197,6 +197,25 @@ export async function run() {
     if (bn === 'chromium') { await page.locator('#lines').scrollIntoViewIfNeeded(); await page.screenshot({ path: join(OUT, 'shots', 'ai-lines.png') }); }
     await page.click('[data-act=list]'); await page.click('#tb .menu summary'); const [dx] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=xlsx]')]);
     const s2 = (await JSZip.loadAsync(readFileSync(await dx.path()))).file('xl/worksheets/sheet2.xml'); t('rows go to their own sheet', !!s2 && /Папір/.test(await s2.async('string')));
+
+    // exchange file for BAS
+    await nav('bas'); const kindOf = (x) => page.inputValue(`[data-bas="${x}"]`);
+    t('BAS: document kind is guessed from the type', await kindOf('Акт') === 'receipt.services' && await page.locator('[data-bas]').count() >= 4, await page.innerText('#main table'));
+    await page.selectOption('[data-bas="Акт"]', '-'); await nav('docs'); await open('doc.pdf'); if (await page.isEnabled('#okb')) await page.click('#okb'); if (await page.locator('[data-act=list]').count()) await page.click('[data-act=list]');
+    await tab('all'); await page.click('#tb .menu summary'); await page.click('[data-act=bas]'); await page.waitForFunction(() => /немає перевірених документів/.test(document.getElementById('note').textContent));
+    t('BAS: “do not export” is respected and explained', true);
+    await open('doc.pdf'); await page.selectOption('#basK', 'receipt.goods'); await page.click('[data-act=list]');
+    const saved = () => page.evaluate(() => new Promise((r) => { const q = indexedDB.open('sc_ai'); q.onsuccess = () => { const d = q.result, a = d.transaction('docs').objectStore('docs').getAll(); a.onsuccess = () => { d.close(); r(a.result.map((x) => x.bas).join()); }; }; }));
+    for (let i = 0; i < 40 && await saved() !== 'receipt.goods'; i++) await page.waitForTimeout(50);
+    await page.reload(); await load(); await tab('all');
+    const raw = await grab('bas'), bx = JSON.parse(raw), b0 = bx.documents[0]; writeFileSync(join(OUT, `bas-${bn}.json`), raw);
+    t('BAS: file header', bx.format === 'scan-converter-bas' && bx.version === 1 && Array.isArray(bx.own) && bx.documents.length === 1);
+    t('BAS: choice for one document survives a reload', b0.kind === 'receipt' && b0.table === 'goods', b0.kind + '.' + b0.table);
+    t('BAS: document fields', b0.number === '45/2' && b0.date === '2026-12-14' && b0.party.code === '14360570' && b0.currency === 'UAH' && b0.total === 1200 && b0.vat === 200 && b0.vat_included === false && b0.sums_match === true, JSON.stringify(b0));
+    t('BAS: rows with VAT', JSON.stringify(b0.rows.map((x) => [x.name, x.qty, x.price, x.sum, x.rate, x.vat])) === '[["Папір",2,300,600,"20",120],["Ручки",10,40,400,"20",80]]', JSON.stringify(b0.rows));
+    const sums = (v, ...l) => page.evaluate(([v, l]) => { const s = basSums({ v, lines: l.map((sum) => ({ name: 'x', qty: '1', price: sum, sum })) }); return [s.rate, s.inc, s.ok, s.total, ...s.rows.map((r) => r.vat)].join(); }, [v, l]);
+    const got = [await sums({ total: '100.00', vat: '16.67' }, '33.33', '33.33', '33.34'), await sums({ total: '107.00', net: '100.00' }, '100.00'), await sums({ total: '500.00' }, '500.00'), await sums({ total: '221.00', vat: '28.00' }, '193.00'), await sums({ total: '1200.00', vat: '200.00' }), await sums({ total: '900.00', vat: '150.00' }, '100.00')];
+    t('BAS: VAT inside the price, 7 %, none, mixed, no rows, sums that differ', got.join(' ') === '20,true,true,100,5.56,5.56,5.55 7,false,true,107,7 none,false,true,500,0 ,false,true,221, 20,true,true,1200,200 20,false,false,900,20', got.join(' '));
     await nav('fields'); await page.uncheck('[data-s=lines]');
 
     // storage off: nothing left on disk; move settings
@@ -223,10 +242,11 @@ export async function run() {
     await page.setViewportSize({ width: 380, height: 780 });
     for (const lang of ['uk', 'en']) {
       await page.click(`[data-lang=${lang}]`);
-      for (const v of ['fields', 'names', 'spend', 'connect', 'parties', 'quality', 'docs']) {
+      for (const v of ['fields', 'names', 'bas', 'spend', 'connect', 'parties', 'quality', 'docs']) {
         await page.click(`[data-view=${v}]`);
         if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) wide.push(lang + ' ' + v);
-        if (lang === 'en' && v !== 'docs' && v !== 'parties') { const x = (await page.innerText('#main')).replace(/ТОВ «Приклад» → Приклад|ЄДРПОУ|Приклад -b.*|\{номер договору\}|\{немає\}/g, ''); if (/[а-яіїєґ]/i.test(x)) left.push(v + ': ' + x.match(/[а-яіїєґ].{0,30}/i)[0]); }
+        if (lang === 'en' && v !== 'docs' && v !== 'parties') { if (v === 'bas') await page.evaluate(() => document.querySelectorAll('#main tbody td:first-child').forEach((e) => { e.textContent = ''; })); // the user's own type names
+          const x = (await page.innerText('#main')).replace(/ТОВ «Приклад» → Приклад|ЄДРПОУ|Приклад -b.*|\{номер договору\}|\{немає\}/g, ''); if (/[а-яіїєґ]/i.test(x)) left.push(v + ': ' + x.match(/[а-яіїєґ].{0,30}/i)[0]); }
       }
     }
     await page.click('[data-doc]'); await page.waitForSelector('.sheet img'); if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) wide.push('review');
@@ -234,7 +254,7 @@ export async function run() {
     if (bn === 'chromium') {
       await page.screenshot({ path: join(OUT, 'shots', 'ai-mobile.png'), fullPage: true });
       await page.setViewportSize({ width: 1360, height: 900 }); await page.click('[data-lang=uk]');
-      for (const v of ['fields', 'names', 'spend', 'connect']) { await page.click(`[data-view=${v}]`); await page.screenshot({ path: join(OUT, 'shots', `ai-${v}.png`) }); }
+      for (const v of ['fields', 'names', 'bas', 'spend', 'connect']) { await page.click(`[data-view=${v}]`); await page.screenshot({ path: join(OUT, 'shots', `ai-${v}.png`) }); }
       await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await page.click('[data-view=docs]'); await page.screenshot({ path: join(OUT, 'shots', 'ai-dark.png') });
     }
     t('talks to the model only', w.ext.every((u) => u.startsWith('https://api.anthropic.com/v1/')), w.ext.join());
