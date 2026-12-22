@@ -1,8 +1,8 @@
 // Builds two self-contained pages with all libraries and fonts embedded (gzip + base64):
 //   index.html — the converter, works fully offline, the network is forbidden in the page itself;
 //   ai.html    — the AI cabinet, may talk only to the model API and only with the user's own key.
-// Code used by both lives in src/scan-converter.html between /*@shared name*/ and /*@end*/;
-// src/ai.html pulls it in with /*@use name*/ and its own parts with /*@file path*/.
+// A page in src/ pulls its parts in with /*@file path*/: src/shared/ is used by both pages,
+// src/converter/ and src/ai/ belong to one of them.
 //   npm install && npm run build
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -25,16 +25,9 @@ const text = (p) => readFileSync(p, 'utf8');
 const lic = (p) => text(p).replaceAll('-->', '- ->');
 const ver = (p) => JSON.parse(text(M + p + '/package.json')).version;
 
-const main = text('src/scan-converter.html');
-const shared = {};
-for (const m of main.matchAll(/\/\*@shared ([\w-]+)\*\/([\s\S]*?)\/\*@end\*\//g)) shared[m[1]] = m[2];
-const pages = {
-  'index.html': main.replace(/\/\*@(shared [\w-]+|end)\*\//g, ''),
-  'ai.html': text('src/ai.html').replace(/\/\*@file ([\w./-]+)\*\//g, (_, f) => text('src/' + f)).replace(/\/\*@use ([\w-]+)\*\//g, (_, n) => {
-    if (!(n in shared)) throw new Error('unknown shared block: ' + n);
-    return shared[n];
-  }),
-};
+// a line with the marker is replaced by the file, which ends with its own line break
+const page = (p) => text('src/' + p).replace(/\/\*@file ([\w./-]+)\*\/\n/g, (_, f) => text('src/' + f));
+const pages = { 'index.html': page('scan-converter.html'), 'ai.html': page('ai.html') };
 
 // 1. libraries
 const emb = {};
@@ -97,8 +90,8 @@ const put = (s, slot, value) => {
   if (!s.includes(slot)) throw new Error('slot not found: ' + slot);
   return s.replace(slot, () => value);
 };
-for (const [name, page] of Object.entries(pages)) {
-  let out = put(page, '<script type="application/json" id="libs">{}</script>',
+for (const [name, src] of Object.entries(pages)) {
+  let out = put(src, '<script type="application/json" id="libs">{}</script>',
     '<script type="application/json" id="libs">' + JSON.stringify(emb) + '</script>');
   out = put(out, '<style id="fonts"></style>', '<style id="fonts">' + css + '</style>');
   out = put(out, '<!-- LICENSES -->', notice);

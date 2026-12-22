@@ -250,11 +250,9 @@ let lang=(()=>{try{
   if(localStorage.getItem('tif2jpg'))return 'uk'; /* користувачі попередніх версій */
 }catch(e){}return /^uk\b/i.test(navigator.language||'')?'uk':'en';})();
 const T=(uk,en)=>lang==='en'?en:uk;
-
 const GLB={utif:'UTIF',jszip:'JSZip',pdf:'pdfjsLib',pdfw:'pdfjsWorker',pdflib:'PDFLib'};
 let EMB={};try{EMB=JSON.parse($('libs').textContent||'{}');}catch(e){}
 const offline=Object.keys(GLB).every(k=>EMB[k])&&typeof DecompressionStream!=='undefined';
-
 const libP={};
 function lib(n){
   if(window[GLB[n]])return Promise.resolve();
@@ -268,7 +266,6 @@ function lib(n){
   return libP[n];
 }
 async function pdfjs(){await lib('pdf');await lib('pdfw');}
-
 async function save(name,data){
   if(inClaude){
     if(!dl)return false;
@@ -306,7 +303,6 @@ function tiffCanvas(buf,d,ifds,dpi){
 }
 const isBilevel=d=>d&&d.t258&&+d.t258[0]===1;
 
-
 const colL=i=>{let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26;}return s;};
 const xe=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'');
 async function xlsx(sheets){
@@ -326,7 +322,6 @@ async function xlsx(sheets){
   });
   return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
-
 function otsu(h,N){let sum=0;for(let i=0;i<256;i++)sum+=i*h[i];let sB=0,wB=0,best=0,t=128;for(let i=0;i<256;i++){wB+=h[i];if(!wB)continue;const wF=N-wB;if(!wF)break;sB+=i*h[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>best){best=v;t=i;}}return t;}
 function grayOf(cv,max){
   const k=Math.min(1,max/Math.max(cv.width,cv.height)),w=Math.max(1,Math.round(cv.width*k)),h=Math.max(1,Math.round(cv.height*k));
@@ -385,7 +380,6 @@ function geom(cv,e){
   }
   return out;
 }
-
 const A4=[595.28,841.89];
 let sid=0;
 function exifOrient(buf){
@@ -424,7 +418,6 @@ async function renderItem(it,dpi){
   if(it.rot%4){const r=it.rot%4,sw=r%2;const [c2,x]=canvas(sw?cv.height:cv.width,sw?cv.width:cv.height);x.translate(c2.width/2,c2.height/2);x.rotate(r*Math.PI/2);x.drawImage(cv,-cv.width/2,-cv.height/2);cv.width=cv.height=0;cv=c2;if(sw)[pw,ph]=[ph,pw];}
   return{cv,pw,ph};
 }
-
 
 /* ================= модель ================= */
 const API='https://api.anthropic.com/v1/';
@@ -493,7 +486,6 @@ const est1=(d,m=set.model)=>costOf(m,pagesOf(d&&d.n)*2835+1500,set.lines?2500:10
 /* оцінка пачки: за сторінками, поправлена на те, скільки насправді виходило в цій вкладці */
 function est(list,m=set.model){const r=real[m],k=r&&r.guess?r.usd/r.guess:1;return list.reduce((s,d)=>s+est1(d,m),0)*k;}
 
-
 /* ================= сховище: IndexedDB цього браузера ================= */
 /* docs — реквізити й стан, files — вміст файлу та сторінки для моделі, parties — довідник */
 let db=null,storeErr='';
@@ -547,7 +539,6 @@ async function setStore(on){
   }
   saveSet();
 }
-
 /* ================= документи ================= */
 let docs=[],parties=[],cur=null,running=false,stopRun=null,inflight=0,note=null,did=0;
 const sel=new Set();
@@ -679,7 +670,6 @@ const outName=d=>(fill(set.name,d)||clean(stem(d.name)))+extOf(d.name);
 const outDir=d=>set.dir.split(/[\\/]/).map(p=>fill(p,d)).filter(Boolean).join('/');
 const TOK2={uk:['рік','місяць','файл','категорія'],en:['year','month','file','category']};
 const badTokens=t=>[...t.matchAll(/\{([^{}]+)\}/g)].map(m=>m[1].trim().toLowerCase()).filter(n=>![...TOK2.uk,...TOK2.en].includes(n)&&!Object.values(F).some(f=>f.tok.includes(n))&&!set.custom.some(c=>c.name.trim().toLowerCase()===n));
-
 /* ================= запит до моделі ================= */
 function schema(){
   const obj=(p)=>({type:'object',properties:p,required:Object.keys(p),additionalProperties:false}),nul=t=>({type:[t,'null']}),nulArr=o=>({anyOf:[{type:'array',items:o},{type:'null'}]});
@@ -847,7 +837,6 @@ const consent=(n,cost,what)=>box('<h2 id="askT">'+T('Що буде надісл�
   '<li>'+T('Anthropic видаляє запити протягом 30 днів, але може зберігати довше за вимогою закону або при порушенні правил.','Anthropic deletes requests within 30 days, but may keep them longer where the law or its usage policy requires.')+'</li>'+
   '<li>'+T('Орієнтовна ціна: ','Estimated price: ')+'<b>'+usd(cost)+'</b>. '+T('Її спише Anthropic з вашого рахунку.','Anthropic will charge it to your account.')+'</li></ul>'+
   '<p>'+T('Надсилайте лише документи, які маєте право передавати. До закриття вкладки більше не питатиму.','Send only documents you are allowed to share. You will not be asked again until the tab is closed.')+'</p>',T('Надіслати','Send'));
-
 /* ================= поділ пачки на документи ================= */
 /* pack: сторінки з мініатюрами; cut — тут починається документ, skip — сторінка не потрібна */
 let pack=null;
@@ -916,7 +905,6 @@ async function doSplit(){
     flt={...FLT0};view('docs',true);countAll();
   }catch(e){p.busy=false;note={bad:true,t:T('Не вдалося поділити: ','Could not split: ')+(/encrypt/i.test(e.message)?T('PDF захищено паролем','the PDF is password protected'):e.message)};draw();}
 }
-
 /* ================= додавання й збереження ================= */
 async function addFiles(fl){
   let bad=0,n=0;const added=[];
@@ -993,7 +981,6 @@ async function loadSetup(f){
     p.alias=[...new Set([...p.alias,alias(x.name),...(Array.isArray(x.alias)?x.alias.filter(a=>typeof a==='string').slice(0,50):[])])].filter(Boolean);saveParty(p);n++;}
   note={t:T('Налаштування завантажено, контрагентів: ','Settings loaded, counterparties: ')+n+'.'};
 }
-
 /* ================= обмін з BAS / 1С ================= */
 /* файл читає обробка bas/ScanConverterBAS; опис формату — bas/README.md */
 const BASK={
@@ -1069,7 +1056,6 @@ function vBas(){
     '<div class="card"><h2>'+T('Щоб документи були повними','To get complete documents')+'</h2><p>'+(own?T('Код вашої фірми вказано: обробка знайде організацію сама.','Your company code is set: the processing finds the organization itself.'):T('Вкажіть код вашої фірми в «Полях», інакше організацію доведеться обрати в обробці.','Give your company code in “Fields”, otherwise the organization is chosen in the processing.'))+'</p><p>'+
     (set.lines?T('Рядки таблиці читаються.','Table rows are read.'):T('Рядки таблиці не читаються: документ матиме один рядок на всю суму. Увімкніть їх у «Полях».','Table rows are not read: the document gets one row for the whole amount. Turn them on in “Fields”.'))+'</p></div></div>';
 }
-
 /* ================= налаштування ================= */
 function vFields(){
   return '<div class="set"><div class="card wide"><h2>'+T('Основні поля','Main fields')+'</h2><div class="scr"><table><thead><tr><th>'+T('Поле','Field')+'</th><th class="c">'+T('Читати','Read')+'</th><th class="c">'+T('Обов’язкове','Required')+'</th></tr></thead><tbody>'+
@@ -1119,7 +1105,6 @@ async function drawUsage(){
   if(!navigator.storage||!navigator.storage.estimate)return;
   try{const u=await navigator.storage.estimate(),e=$('usage');if(e&&set.store)e.textContent=T('Документів: '+docs.length+'. Зайнято приблизно ','Documents: '+docs.length+'. Uses about ')+kb(u.usage||0)+'.';}catch(e){}
 }
-
 /* ================= екрани ================= */
 const VIEWS={
   docs:[()=>T('Документи','Documents'),()=>T('Модель читає реквізити, ви підтверджуєте сумнівне, файли отримують нові назви.','The model reads the details, you confirm anything doubtful, files get new names.')],
@@ -1350,7 +1335,6 @@ function vQuality(){
     res.map(({m,a})=>'<div class="card wide"><h2>'+MODELS[m].name+'</h2><div class="scr"><table><thead><tr><th>'+T('Поле','Field')+'</th><th class="n">'+T('Правильно','Correct')+'</th><th class="n">'+T('Помилкове','Wrong')+'</th><th class="n">'+T('Пропущене','Missed')+'</th><th class="n">'+T('Зайве','Extra')+'</th><th class="n">'+T('Впевнених помилок','Confident mistakes')+'</th></tr></thead><tbody>'+
       Object.entries(a.by).map(([k,x])=>'<tr><td>'+esc(names[k]||(F[k]?T(F[k].uk,F[k].en):k))+'</td><td class="n">'+pct(x.ok,x.n)+' <span class="mute">'+x.ok+'/'+x.n+'</span></td><td class="n">'+x.fix+'</td><td class="n">'+x.miss+'</td><td class="n">'+x.extra+'</td><td class="n">'+x.quiet+'</td></tr>').join('')+'</tbody></table></div></div>').join('')+'</div>';
 }
-
 /* ================= події ================= */
 const byId=id=>docs.find(d=>d.id===id);
 let lastSel='';
@@ -1480,7 +1464,6 @@ loadAll().then(()=>{
   /* дві вкладки перезаписували б роботу одна одної */
   if(db&&navigator.locks)navigator.locks.request('sc_ai',{ifAvailable:true},l=>{if(l)return new Promise(()=>{});note={bad:true,t:T('Кабінет уже відкрито в іншій вкладці. Працюйте в одній, інакше зміни загубляться.','The cabinet is already open in another tab. Work in one of them, or changes will be lost.')};drawNote();}).catch(()=>{});
 });
-
 }
 </script>
 <!--

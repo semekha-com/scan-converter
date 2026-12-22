@@ -1,0 +1,34 @@
+.app{display:grid;grid-template-columns:212px minmax(0,1fr);min-height:100vh}
+.side{background:var(--side);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.brand{display:flex;gap:10px;align-items:center;padding:4px 8px 12px}
+.brand svg{width:34px;height:34px;flex:none}
+.brand b{font-size:16px;display:block;line-height:1.2}
+.brand small{color:var(--mute);font-size:12px;line-height:1.3;display:block}
+.nav .nh{font-size:11.5px;color:var(--mute);font-weight:600;margin:12px 10px 3px}
+.nav button{width:100%;border:0;background:none;justify-content:flex-start;font-weight:500;padding:0 10px;color:var(--ink)}
+.nav button:hover{background:var(--accs)}
+.nav button[aria-current=page]{background:var(--accs);color:var(--acc-t);font-weight:600}
+.nav button svg{color:var(--mute)}
+.nav button[aria-current=page] svg{color:var(--acc-t)}
+.sfoot{margin-top:auto;padding:14px 10px 4px;font-size:12px;color:var(--mute);line-height:1.6}
+.sfoot a{color:inherit}
+.lng{display:flex;gap:4px;margin-bottom:8px}
+.lng button{min-height:26px;padding:0 8px;font-size:12px;border-radius:6px}
+.lng button[aria-pressed=true]{background:var(--accs);border-color:var(--acc-t);color:var(--acc-t);font-weight:600}
+#netb{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);font-size:11px}
+@media(max-width:760px){
+ .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+ .side{position:static;height:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:10px 14px;border-right:0;border-bottom:1px solid var(--line);overflow:visible}
+ .brand{grid-column:1;grid-row:1;padding:0;gap:8px;min-width:0}
+ .brand svg{width:28px;height:28px}
+ .brand b{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .brand small,.smeta,.nav .nh{display:none}
+ .sfoot{grid-column:2;grid-row:1;margin:0;padding:0}
+ .lng{margin:0}
+ .nav{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ .nav button{width:100%;padding:4px 8px;font-size:12.5px;gap:5px;border:1px solid var(--line);background:var(--bg);overflow:hidden}
+ .nav button[aria-current=page]{border-color:var(--acc-t)}
+ .nav button svg{width:16px;height:16px}
+ .nav button[data-m]::after{content:attr(data-m);color:var(--mute);font-weight:400;font-size:10.5px;margin-left:auto}
+ .nav button[aria-current=page][data-m]::after{color:var(--acc-t)}
+}

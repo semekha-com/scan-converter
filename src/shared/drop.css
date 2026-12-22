@@ -1,0 +1,13 @@
+.drop{display:grid;place-items:center;text-align:center;gap:4px;min-height:150px;border:2px dashed var(--line);border-radius:12px;background:var(--card);padding:22px;cursor:pointer;margin-bottom:16px}
+.drop.over{border-color:var(--acc-t);background:var(--accs)}
+.drop.small{min-height:48px;display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 14px}
+.drop.small svg{width:24px;height:24px;flex:none}.drop.small b{font-size:15px}.drop.small small{display:none}
+.drop svg{width:48px;height:48px;color:var(--acc-t)}
+.drop b{font-size:17px}
+.drop small{color:var(--mute)}
+.stat{margin-bottom:14px}
+.prog{height:6px;border-radius:3px;background:var(--card);overflow:hidden;margin-bottom:6px}
+.prog i{display:block;height:100%;width:0;background:var(--acc-t);transition:width .2s}
+.msg{color:var(--mute);font-size:14px;overflow-wrap:anywhere;margin:0}
+.empty{border:1px dashed var(--line);border-radius:12px;padding:40px 20px;text-align:center;color:var(--mute)}
+.empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
