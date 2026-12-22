@@ -13,6 +13,30 @@ const GOOD = { type: f('Акт'), number: f('45/2'), date: f('2026-12-14'), part
 const reply = (o, stop_reason = 'end_turn') => ({ status: 200, body: { content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: JSON.stringify(o) }], stop_reason, usage: { input_tokens: 7000, output_tokens: 1000 } } });
 const error = (status, type, message, details, headers) => ({ status, headers, body: { type: 'error', error: { type, message, details } } });
 
+// Reading without AI: text recognition in the browser, no key, no requests
+const paper = (o) => `<body style="margin:50px 55px;font:14px 'Liberation Sans',Arial,sans-serif"><p>Постачальник: <b>${o.party}</b><br>код за ЄДРПОУ ${o.code}, тел. 044-200-10-10</p><h2>${o.type} № ${o.number} від ${o.date}</h2><hr><p>Покупець: ТОВ «Наша Фірма»<br>код за ЄДРПОУ 11112222</p><p>Договір: № 73-Д від 25.01.2024</p><table border=1 cellspacing=0 cellpadding=4 width=100%><tr><th>№<th>Товари<th>Кількість<th>Ціна<th>Сума<tr><td>1<td>Папір офісний<td>10<td>150,00<td>1 500,00</table><p align=right>Разом: 1 500,00<br>Сума ПДВ: 300,00<br><b>Всього з ПДВ: 1 800,00</b></p>`;
+async function local(bn, br, BASE) {
+  const ctx = await br.newContext({ acceptDownloads: true, locale: 'uk-UA' }); ctx.setDefaultTimeout(15000); const page = await ctx.newPage(), t = (n, c, d) => ok(bn + ': ai — without AI: ' + n, c, d), w = watch(page, BASE);
+  const shot = await (await br.newContext({ viewport: { width: 794, height: 700 }, deviceScaleFactor: 2.5 })).newPage(), docs = [{ type: 'Рахунок на оплату', number: 'СФ-0000754', date: '1 грудня 2025 р.', party: 'ТОВ «Дніпро-Папір»', code: '14360570' }, { type: 'Видаткова накладна', number: 'РН-118', date: '05.11.2025', party: 'ТОВ «Північна Енергія»', code: '37663766' }], files = [];
+  for (const o of docs) { await shot.setContent(paper(o)); files.push({ name: `scan${files.length + 1}.png`, mimeType: 'image/png', buffer: await shot.screenshot() }); }
+  await page.goto(BASE + '?lang=uk'); await page.waitForSelector('body[data-ready]'); await page.click('[data-act=goLocal]');
+  await page.click('[data-view=fields]'); await page.fill('[data-s=own]', 'ТОВ «Наша Фірма» 11112222'); await page.click('[data-view=docs]');
+  await page.setInputFiles('#files', files); await page.waitForSelector('#tbl'); await page.waitForTimeout(400);
+  t('no price on the button', !/\$/.test(await page.textContent('[data-act=run]')), await page.textContent('[data-act=run]'));
+  const t0 = Date.now(); await page.click('[data-act=run]'); await page.waitForFunction(() => /Прочитано 2/.test(document.getElementById('note')?.textContent || ''), null, { timeout: 60000 }); const ms = Date.now() - t0;
+  const val = async (name) => { await page.click('[data-view=docs]'); await page.click('[data-st=all]'); await page.locator('[data-doc]', { hasText: name }).first().click(); await page.waitForSelector('[data-f=number]'); return page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-f]')].map((e) => [e.dataset.f, e.value]))); };
+  const a = await val('scan1.png'), b = await val('scan2.png');
+  t('details of an invoice', a.type === 'Рахунок' && a.number === 'СФ-0000754' && a.date === '2025-12-01' && /Дніпро-Папір/.test(a.party) && a.code === '14360570' && a.total === '1800.00' && a.vat === '300.00' && a.net === '1500.00', JSON.stringify(a) + ' ' + ms + ' ms');
+  t('details of a delivery note', b.type === 'Видаткова накладна' && b.number === 'РН-118' && b.date === '2025-11-05' && /Північна Енергія/.test(b.party) && b.code === '37663766', JSON.stringify(b));
+  { const s = await page.textContent('#form'); t('number and counterparty wait for a person', /Номер[^]*непевно/i.test(s) && /Контрагент[^]*(непевно|новий контрагент)/i.test(s), s); }
+  // a document deleted while it is being read leaves nothing behind
+  await page.click('[data-view=docs]'); await page.setInputFiles('#files', { ...files[0], name: 'gone.png' }); await page.locator('[data-doc]', { hasText: 'gone.png' }).first().click(); await page.click('[data-act=del]'); await page.click('#askY'); await page.waitForTimeout(1500);
+  const left = await page.evaluate(() => new Promise((r) => { const q = indexedDB.open('sc_ai', 1); q.onsuccess = () => { const x = q.result.transaction(['docs', 'files']), n = {}; for (const s of ['docs', 'files']) x.objectStore(s).count().onsuccess = (e) => { n[s] = e.target.result; }; x.oncomplete = () => { q.result.close(); r(n); }; }; }));
+  t('a deleted document leaves nothing in the browser', left.docs === 2 && left.files === 2, JSON.stringify(left));
+  t('no requests at all', w.ext.length === 0, w.ext.join(' ')); t('no JS errors', w.errs.length === 0, w.errs.join(' | '));
+  await ctx.close(); await shot.context().close();
+}
+
 export async function run() {
   for (const [bn, bt] of [['chromium', chromium], ['firefox', firefox], ['webkit', webkit]].filter(([n]) => BROWSERS.includes(n))) {
     const br = await bt.launch(), ctx = await br.newContext({ acceptDownloads: true, locale: 'uk-UA', viewport: { width: 1360, height: 900 } });
@@ -189,7 +213,7 @@ export async function run() {
     const many = Array.from({ length: 250 }, (_, i) => ({ name: `many${i}.pdf`, mimeType: 'application/pdf', buffer: readFileSync(packFile) }));
     await page.click('[data-act=list]'); await page.setInputFiles('#files', many); await page.waitForFunction(() => /252/.test(document.getElementById('tabs').textContent)); await open('pack_стор4-5');
     await page.evaluate(() => { window.redraws = 0; new MutationObserver(() => { window.redraws++; }).observe(document.getElementById('tb'), { childList: true }); });
-    const redraws = () => page.evaluate(() => window.redraws), hold = await page.locator('[data-act=orig]').boundingBox(); await page.mouse.move(hold.x + hold.width / 2, hold.y + hold.height / 2);
+    const redraws = () => page.evaluate(() => window.redraws), hold = await page.evaluate(() => { const r = document.querySelector('[data-act=orig]').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }); await page.mouse.move(hold.x + hold.width / 2, hold.y + hold.height / 2);
     await page.mouse.down(); const r0 = await redraws(); await page.waitForTimeout(400); const r1 = await redraws();
     const held = page.waitForEvent('download', { timeout: 5000 }).catch(() => null); await page.mouse.up(); const file = await held; await page.waitForTimeout(400); const r2 = await redraws();
     t('a click is not lost while the toolbar is being redrawn', !!file && r1 === r0 && r2 > r1, `${r0} → ${r1} → ${r2}, file: ${!!file}`);
@@ -268,6 +292,7 @@ export async function run() {
     t('talks to the model only', w.ext.every((u) => u.startsWith('https://api.anthropic.com/v1/')), w.ext.join());
     const errs = w.errs.filter((e) => !/status of (401|529)|40[01]|529|Failed to load resource/.test(e)); t('no JS errors', errs.length === 0, errs.join(' | '));
     t('other addresses blocked by the page', await page.evaluate(() => fetch('https://example.com/').then(() => 'open', () => 'blocked')) === 'blocked');
+    await local(bn, br, BASE);
     await br.close();
   }
   if (BROWSERS.includes('chromium') && !process.env.BASE) await folder();

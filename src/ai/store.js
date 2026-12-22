@@ -35,6 +35,9 @@ async function loadAll(){
     const get=n=>tx(n,'readonly',s=>s.getAll());
     parties=(await get('parties'))||[];
     docs=((await get('docs'))||[]).map(d=>({...d,edited:new Set(d.edited||[]),runs:d.runs||{}})).sort((a,b)=>a.at-b.at);
+    /* вміст без картки (вкладку закрили посеред роботи) не лишаємо; найновіші може саме додавати інша вкладка */
+    const ids=new Set(docs.map(d=>d.id)),lost=((await tx('files','readonly',s=>s.getAllKeys()))||[]).filter(i=>!ids.has(i)&&!(parseInt(String(i).slice(0,8),36)>Date.now()-36e5));
+    if(lost.length)await tx('files','readwrite',s=>{lost.forEach(i=>s.delete(i));});
     if(set.days>0){const old=docs.filter(d=>d.out&&Date.now()-d.out>set.days*864e5);if(old.length)await dropDocs(old);}
   }catch(e){db=null;storeErr=T('Браузер не дозволяє зберігати роботу. Документи зникнуть, коли закриєте вкладку.','The browser does not allow saving work. Documents are gone when you close the tab.');note={t:storeErr};}
 }

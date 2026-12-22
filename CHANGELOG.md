@@ -3,6 +3,11 @@
 ## Unreleased
 - AI cabinet, a separate trial page `ai.html`: reads document details with the user's own Anthropic key, checks them, names and sorts the files. Document list with filters and totals, work kept between visits, pack splitting, table rows, counterparties with rules, accuracy report with model comparison, export to Excel, CSV and JSON, exchange file for BAS Accounting 2.1 and BAS KUP 2.5 with a processing that creates unposted documents (`bas/`, not yet run in a real BAS). The converter itself still has no network access
 
+## Unreleased
+- AI cabinet: reading without AI. The browser recognises printed Ukrainian text (Tesseract) and finds the type, number, date, counterparty, tax code, amounts and contract by rules. No key, no price, no requests. Values are taken as certain only when something else confirms them (check digit, net + VAT = total); the rest wait for a person. Table rows, your own fields and handwriting are not read this way. The page grew from 1.1 to 5.3 MB
+- AI cabinet: a document deleted while its pages were being prepared could leave its contents in the browser storage. Fixed; leftovers are removed at the next start
+- AI cabinet: files saved to a folder are checked for size after writing
+
 ## 1.9 — 2026-12-22
 - Whole folder: packs with QR sheets are split into documents. Each PDF or TIFF with sheets gets its own subfolder with one PDF per document and a list, `_split.csv` (file, pages, which pages of the pack). Works with auto-repeat, which waits until a file has not changed for 10 seconds
 - The list also names the pack and its size, so a finished pack is recognised even after its documents or the subfolder are renamed. A new pack always gets a new subfolder (`scan`, `scan_2`, …): a scanner may write to the same `scan.pdf` every day, and earlier documents stay as they are

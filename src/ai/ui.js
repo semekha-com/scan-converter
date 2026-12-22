@@ -14,6 +14,8 @@ let curView='docs',flt={...FLT0},pq='';
 const cardF=(l,c,h)=>'<label class="fl">'+l+c+(h?'<small>'+h+'</small>':'')+'</label>';
 const opt=(v,t,s)=>'<option value="'+esc(v)+'"'+(v===s?' selected':'')+'>'+esc(t)+'</option>';
 const btn=(a,t,c,dis,ti)=>'<button type="button" data-act="'+a+'"'+(c?' class="'+c+'"':'')+(dis?' disabled':'')+(ti?' title="'+ti+'"':'')+'>'+t+'</button>';
+/* ціна на кнопці; читання без ШІ безкоштовне */
+const pr=(v,m)=>isLocal(m)?'':' · ≈ '+usd(v);
 const NOTE='<div id="note" role="status" aria-live="polite"></div>';
 function drawNote(){const n=$('note');if(n)n.innerHTML=note?'<p class="note'+(note.bad?' bad':'')+'">'+esc(note.t)+(note.go?' <button type="button" data-act="goReview">'+T('Перевірити','Check them')+'</button>':'')+'</p>':'';}
 /* елемент у фокусі знаходимо знову після перемалювання */
@@ -69,13 +71,13 @@ function tbDocs(){
   if(p.length){
     const r=p.filter(toRead),o=outDocs(L),v=p.filter(d=>d.v&&!d.ok&&!d.out);
     return'<b class="cnt">'+T('Вибрано: ','Selected: ')+p.length+'</b>'+btn('unsel',T('Зняти вибір','Clear selection'))+'<span class="sep"></span>'+
-      (running?stopBtn():btn('run',T('Прочитати','Read')+(r.length?' '+r.length+' · ≈ '+usd(est(r)):''),r.length?'pri':'',!r.length))+btn('okSel',T('Підтвердити','Confirm')+(v.length?' '+v.length:''),'',!v.length)+btn('catSel',T('Категорія','Category'),'',!p.some(d=>d.v))+
+      (running?stopBtn():btn('run',T('Прочитати','Read')+(r.length?' '+r.length+pr(est(r)):''),r.length?'pri':'',!r.length))+btn('okSel',T('Підтвердити','Confirm')+(v.length?' '+v.length:''),'',!v.length)+btn('catSel',T('Категорія','Category'),'',!p.some(d=>d.v))+
       (p.length===1&&p[0].n>1?btn('split',T('Поділити пачку','Split the pack'),'',running):'')+'<span class="grow"></span>'+exportMenu(false)+
       (direct?btn('saveDir',T('Зберегти в папку','Save to folder'),'',!o.length||running):'')+btn('saveZip',T('Завантажити ZIP','Download ZIP')+(o.length?' ('+o.length+')':''),'',!o.length||running)+btn('delSel',T('Видалити','Delete'),'dang',running);
   }
   const n=docs.filter(toRead),o=outDocs(L).length;
   return btn('add',T('Додати файли','Add files'),n.length||o?'':'pri',false,'Ctrl+O')+btn('addDir',T('Додати папку','Add folder'))+'<span class="sep"></span>'+
-    (running?stopBtn():btn('run',n.length?T('Прочитати ','Read ')+n.length+' · ≈ '+usd(est(n)):T('Прочитати','Read'),n.length?'pri':'',!n.length))+'<span class="grow"></span>'+exportMenu(!docs.some(d=>d.v))+
+    (running?stopBtn():btn('run',n.length?T('Прочитати ','Read ')+n.length+pr(est(n)):T('Прочитати','Read'),n.length?'pri':'',!n.length))+'<span class="grow"></span>'+exportMenu(!docs.some(d=>d.v))+
     (direct?btn('saveDir',T('Зберегти в папку','Save to folder'),'',!o||running):'')+btn('saveZip',T('Завантажити ZIP','Download ZIP')+(o?' ('+o+')':''),!n.length&&o?'pri':'',!o||running);
 }
 
@@ -99,7 +101,7 @@ function shownDocs(){
 }
 function drawDocs(){
   if(!docs.length){
-    $('work').innerHTML=NOTE+(key?'':'<p class="note">'+T('Щоб читати документи, потрібен ваш ключ.','Reading documents needs your own key.')+' <button type="button" data-view="connect">'+T('Додати ключ','Add a key')+'</button></p>')+
+    $('work').innerHTML=NOTE+(key||isLocal()?'':'<p class="note">'+T('Читати може модель ШІ за вашим ключем або сам браузер, без ключа й без інтернету.','An AI model can read with your key, or the browser itself, with no key and no internet.')+' <button type="button" data-view="connect">'+T('Додати ключ','Add a key')+'</button> '+btn('goLocal',T('Читати без ШІ','Read without AI'))+'</p>')+
     '<div class="drop" id="drop" role="button" tabindex="0" data-act="add"><b>'+T('Перетягніть скани документів','Drop scanned documents here')+'</b><small>'+T('або натисніть, щоб обрати. PDF, TIFF, JPEG, PNG. Пачку з кількох документів можна поділити тут же.','or click to choose. PDF, TIFF, JPEG, PNG. A pack of several documents can be split right here.')+'</small></div>';
     drawNote();return;
   }
@@ -142,7 +144,7 @@ async function loadImgs(){
 function tbReview(){
   const d=cur;if(!d)return back();const i=order.indexOf(d.id),L=links(),r=docs.filter(x=>stOf(x,L)==='review').length;
   return back()+'<span class="sep"></span>'+btn('prev','←','',i<=0,'Alt+←')+'<span class="cnt">'+(i+1)+T(' з ',' of ')+order.length+'</span>'+btn('nextDoc','→','',i<0||i>=order.length-1,'Alt+→')+(r?'<span class="mute">'+T('перевірити ще: ','left to check: ')+r+'</span>':'')+'<span class="grow"></span>'+
-    (running?stopBtn():btn('again',(d.v?T('Прочитати знову','Read again'):T('Прочитати','Read'))+' · ≈ '+usd(est([d])),d.v?'':'pri',d.bad))+(d.n>1?btn('split',T('Поділити пачку','Split the pack'),'',running):'')+btn('orig',T('Завантажити оригінал','Download the original'))+btn('del',T('Видалити','Delete'),'dang',d.st==='work');
+    (running?stopBtn():btn('again',(d.v?T('Прочитати знову','Read again'):T('Прочитати','Read'))+pr(est([d])),d.v?'':'pri',d.bad))+(d.n>1?btn('split',T('Поділити пачку','Split the pack'),'',running):'')+btn('orig',T('Завантажити оригінал','Download the original'))+btn('del',T('Видалити','Delete'),'dang',d.st==='work');
 }
 function drawReview(){
   if(!cur){view('docs',true);return;}
@@ -168,7 +170,7 @@ function drawForm(){
     '<label class="fl w">'+T('Категорія','Category')+'<input type="text" id="cat" value="'+esc(d.cat||'')+'" list="cats" maxlength="100" autocomplete="off" placeholder="'+esc((findParty(d.v)||{}).cat||T('Наприклад: Оренда','For example: Rent'))+'"></label><label class="fl w">'+T('Документ у BAS','Document in BAS')+'<select id="basK">'+opt('',T('За типом: ','By type: ')+BASK[basOf(d.v.type)](),d.bas||'')+Object.entries(BASK).map(([k,n])=>opt(k,n(),d.bas||'')).join('')+'</select></label></div>'+
     '<datalist id="types">'+set.types.split(',').map(t=>'<option value="'+esc(t.trim())+'">').join('')+'</datalist><datalist id="cats">'+cats().map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist>'+
     '<div class="out" id="oname"></div><div class="btns">'+'<button type="button" class="pri" data-act="ok" id="okb" title="Ctrl+Enter"></button>'+btn('next',T('Наступний на перевірку','Next to check'))+'</div><p class="hint" id="okh"></p>'+
-    (d.model?'<p class="hint">'+T('Прочитала модель ','Read by ')+esc((MODELS[d.model]||{name:d.model}).name)+', '+usd(d.cost)+(d.edited.size?T('. Виправлено полів: ','. Fields corrected: ')+d.edited.size:'')+'</p>':'');
+    (d.model?'<p class="hint">'+(d.model==='local'?T('Прочитано без ШІ, на цьому комп’ютері','Read without AI, on this computer'):T('Прочитала модель ','Read by ')+esc((MODELS[d.model]||{name:d.model}).name)+', '+usd(d.cost))+(d.edited.size?T('. Виправлено полів: ','. Fields corrected: ')+d.edited.size:'')+'</p>':'');
   drawInfo();drawLines();
 }
 function drawInfo(){
@@ -198,7 +200,7 @@ function confirmDoc(){if(!cur||!cur.v||cur.ok||cur.st==='work'||check(cur).some(
 function tbSplit(){
   const p=pack;if(!p)return back();const w=p.busy||running||!p.pages.length;
   return back()+'<span class="sep"></span><label class="auto">'+T('Кожні','Every')+' <input type="number" id="every" min="1" max="50" value="'+p.every+'"> '+T('стор.','pages')+'</label>'+btn('cutEvery',T('Поділити рівно','Split evenly'),'',w)+btn('cutBlank',T('За порожніми сторінками','At blank pages'),'',w||!p.pages.some(x=>x.blank))+
-    (running?stopBtn():btn('cutAi',T('Запитати модель · ≈ ','Ask the model · ≈ ')+usd(packCost()),'',w))+'<span class="grow"></span>'+btn('doSplit',p.busy?T('Зачекайте…','Please wait…'):T('Поділити на ','Split into ')+segs().length,'pri',w||segs().length<1||segs().length===1&&!p.pages.some(x=>x.skip));
+    (running?stopBtn():isLocal()?'':btn('cutAi',T('Запитати модель','Ask the model')+pr(packCost()),'',w))+'<span class="grow"></span>'+btn('doSplit',p.busy?T('Зачекайте…','Please wait…'):T('Поділити на ','Split into ')+segs().length,'pri',w||segs().length<1||segs().length===1&&!p.pages.some(x=>x.skip));
 }
 function drawPack(){
   const e=$('pack'),p=pack;if(!e||!p)return;const g=[];for(const x of p.pages){if(x.cut||!g.length)g.push([]);g[g.length-1].push(x);}let n=0;
@@ -230,7 +232,7 @@ function vQuality(){
   if(!others.includes(cmpM))cmpM=others[0]||'';const left=cmpM?ok.filter(d=>!d.runs[cmpM]).slice(0,200):[];
   return'<div class="set"><div class="card wide"><h2>'+T('Моделі','Models')+'</h2><div class="scr"><table><thead><tr><th>'+T('Модель','Model')+'</th><th class="n">'+T('Документів','Documents')+'</th><th class="n">'+T('Без жодної правки','No corrections')+'</th><th class="n">'+T('Полів правильно','Fields correct')+'</th><th class="n">'+T('Впевнених помилок','Confident mistakes')+'</th><th class="n">'+T('За документ','Per document')+'</th></tr></thead><tbody>'+
     res.map(({m,a})=>{const f=Object.values(a.by),n=f.reduce((s,x)=>s+x.n,0);return'<tr><td>'+MODELS[m].name+'</td><td class="n">'+a.docs+'</td><td class="n">'+pct(a.clean,a.docs)+'</td><td class="n">'+pct(f.reduce((s,x)=>s+x.ok,0),n)+'</td><td class="n">'+f.reduce((s,x)=>s+x.quiet,0)+'</td><td class="n">'+usd(a.usd/a.docs)+'</td></tr>';}).join('')+'</tbody></table></div><p class="hint">'+T('Впевнена помилка — модель помилилася, але не позначила сумнів. Рахуються лише документи, які ви підтвердили.','A confident mistake is a wrong value the model did not mark as doubtful. Only documents you confirmed are counted.')+(ok.length<30?' '+T('Документів поки мало: для висновку треба хоча б 100.','Too few documents so far: you need at least 100 for a conclusion.'):'')+'</p>'+
-    (left.length?'<div class="btns cmp"><select id="cmpM" aria-label="'+T('Інша модель','Another model')+'">'+others.map(m=>opt(m,MODELS[m].name,cmpM)).join('')+'</select>'+btn('compare',T('Прочитати ці самі документи: ','Read the same documents: ')+left.length+' · ≈ '+usd(est(left,cmpM)),'',running)+'</div><p class="hint">'+T('Ваші підтверджені поля не зміняться, з’явиться лише порівняння.','Your confirmed fields do not change, only the comparison appears.')+'</p>':'')+'</div>'+
+    (left.length?'<div class="btns cmp"><select id="cmpM" aria-label="'+T('Інша модель','Another model')+'">'+others.map(m=>opt(m,MODELS[m].name,cmpM)).join('')+'</select>'+btn('compare',T('Прочитати ці самі документи: ','Read the same documents: ')+left.length+pr(est(left,cmpM),cmpM),'',running)+'</div><p class="hint">'+T('Ваші підтверджені поля не зміняться, з’явиться лише порівняння.','Your confirmed fields do not change, only the comparison appears.')+'</p>':'')+'</div>'+
     res.map(({m,a})=>'<div class="card wide"><h2>'+MODELS[m].name+'</h2><div class="scr"><table><thead><tr><th>'+T('Поле','Field')+'</th><th class="n">'+T('Правильно','Correct')+'</th><th class="n">'+T('Помилкове','Wrong')+'</th><th class="n">'+T('Пропущене','Missed')+'</th><th class="n">'+T('Зайве','Extra')+'</th><th class="n">'+T('Впевнених помилок','Confident mistakes')+'</th></tr></thead><tbody>'+
       Object.entries(a.by).map(([k,x])=>'<tr><td>'+esc(names[k]||(F[k]?T(F[k].uk,F[k].en):k))+'</td><td class="n">'+pct(x.ok,x.n)+' <span class="mute">'+x.ok+'/'+x.n+'</span></td><td class="n">'+x.fix+'</td><td class="n">'+x.miss+'</td><td class="n">'+x.extra+'</td><td class="n">'+x.quiet+'</td></tr>').join('')+'</tbody></table></div></div>').join('')+'</div>';
 }

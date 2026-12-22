@@ -18,6 +18,8 @@ const LIBS = {
 };
 // only the converter reads and prints QR separator sheets
 const QR = { jsqr: M + 'jsqr/dist/jsQR.js', qrgen: M + 'qrcode-generator/dist/qrcode.js' };
+// only the cabinet recognises text on the computer; the model file is already gzipped
+const OCR = { tcore: M + 'tesseract.js-core/tesseract-core-simd-lstm.js', twasm: M + 'tesseract.js-core/tesseract-core-simd-lstm.wasm', tukr: M + '@tesseract.js-data/ukr/4.0.0_best_int/ukr.traineddata.gz' };
 const FONT = M + '@fontsource/ibm-plex-sans/';
 const RANGES = {
   cyrillic: 'U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116',
@@ -34,11 +36,11 @@ const pages = { 'index.html': page('scan-converter.html'), 'ai.html': page('ai.h
 
 // a slip in a module must stop the build, not the page
 for (const [name, src] of Object.entries(pages))
-  for (const m of src.matchAll(/<script(?: type="text\/plain" id="wsrc")?>\n([\s\S]*?)<\/script>/g)) new Script(m[1], { filename: name });
+  for (const m of src.matchAll(/<script(?: type="text\/plain" id="\w+")?>\n([\s\S]*?)<\/script>/g)) new Script(m[1], { filename: name });
 
 // 1. libraries
 const emb = {};
-for (const [k, p] of Object.entries({ ...LIBS, ...QR })) emb[k] = gzipSync(read(p), { level: 9 }).toString('base64');
+for (const [k, p] of Object.entries({ ...LIBS, ...QR, ...OCR })) emb[k] = (p.endsWith('.gz') ? read(p) : gzipSync(read(p), { level: 9 })).toString('base64');
 
 // 2. font
 let css = '';
@@ -70,6 +72,28 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 `;
+const bsd = `Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above
+   copyright notice, this list of conditions and the following
+   disclaimer in the documentation and/or other materials
+   provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL ANY
+CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+`;
 const line = '-'.repeat(80);
 const notice = `<!--
 ${'='.repeat(80)}
@@ -88,6 +112,8 @@ This file embeds copies of the following third-party components:
   • pdf-lib ${ver('pdf-lib')}       — MIT        — © 2019 Andrew Dillon
   • jsQR ${ver('jsqr')}          — Apache 2.0 — © Cosmo Wolfe (index.html only)
   • qrcode-generator ${ver('qrcode-generator')} — MIT     — © 2009 Kazuhiko Arase (index.html only)
+  • Tesseract ${ver('tesseract.js-core')} (tesseract.js-core), Ukrainian data (tessdata_best) — Apache 2.0 — © Google Inc., Tesseract contributors (ai.html only)
+  • Leptonica (inside Tesseract) — BSD 2-Clause — © 2001 Leptonica (ai.html only)
   • IBM Plex Sans ${ver('@fontsource/ibm-plex-sans')}  — SIL Open Font License 1.1 — © 2019 IBM Corp.
     (pdf-lib and JSZip include pako — MIT/zlib; pdf-lib includes tslib — © Microsoft, 0BSD/Apache 2.0)
 
@@ -110,11 +136,15 @@ The word 'QR Code' is a registered trademark of DENSO WAVE INCORPORATED.
 ${line}
 ${mit}
 ${line}
+Leptonica — Copyright (C) 2001 Leptonica. All rights reserved. — BSD 2-Clause License
+${line}
+${bsd}
+${line}
 IBM Plex Sans — SIL Open Font License 1.1
 ${line}
 ${lic(FONT + 'LICENSE')}
 ${line}
-Apache License 2.0 (scan-converter, PDF.js, jsQR)
+Apache License 2.0 (scan-converter, PDF.js, jsQR, Tesseract)
 ${line}
 ${lic(M + 'pdfjs-dist/LICENSE')}
 -->`;
@@ -125,7 +155,7 @@ const put = (s, slot, value) => {
 };
 for (const [name, src] of Object.entries(pages)) {
   let out = put(src, '<script type="application/json" id="libs">{}</script>',
-    '<script type="application/json" id="libs">' + JSON.stringify(emb, name === 'index.html' ? undefined : Object.keys(LIBS)) + '</script>');
+    '<script type="application/json" id="libs">' + JSON.stringify(emb, Object.keys({ ...LIBS, ...(name === 'index.html' ? QR : OCR) })) + '</script>');
   out = put(out, '<style id="fonts"></style>', '<style id="fonts">' + css + '</style>');
   out = put(out, '<!-- LICENSES -->', notice);
   writeFileSync(name, out);

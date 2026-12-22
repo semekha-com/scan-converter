@@ -13,7 +13,7 @@
 <head>
 <meta charset="utf-8">
 <!-- дозволено одну адресу: API моделі. Усе інше заборонено -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src data: blob: https://api.anthropic.com; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src data: blob: https://api.anthropic.com; worker-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='4' y='8' width='20' height='26' rx='3' fill='%231d5fd8'/%3E%3Crect x='16' y='4' width='20' height='26' rx='3' fill='%237aa3f0'/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -58,6 +58,9 @@
 <dialog id="ask" aria-labelledby="askT"></dialog>
 
 <script type="application/json" id="libs">{}</script>
+<script type="text/plain" id="osrc">
+/*@file ai/ocr-worker.js*/
+</script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -76,6 +79,8 @@ const direct=('showDirectoryPicker' in window)&&window.self===window.top;
 /*@file ai/store.js*/
 /*@file ai/docs.js*/
 /*@file ai/api.js*/
+/*@file ai/rules.js*/
+/*@file ai/local.js*/
 /*@file ai/split.js*/
 /*@file ai/out.js*/
 /*@file ai/bas.js*/

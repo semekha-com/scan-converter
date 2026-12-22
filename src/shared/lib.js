@@ -1,8 +1,9 @@
-async function libText(n){
+async function libStream(n){
   if(typeof DecompressionStream==='undefined')throw new Error(T('браузер застарілий, оновіть його','this browser is too old, please update it'));
   const bin=Uint8Array.from(atob(EMB[n]||''),c=>c.charCodeAt(0));
-  return new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  return new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip')));
 }
+const libText=async n=>(await libStream(n)).text(),libBytes=async n=>(await libStream(n)).arrayBuffer();
 const libP={};
 function lib(n){
   if(window[GLB[n]])return Promise.resolve();

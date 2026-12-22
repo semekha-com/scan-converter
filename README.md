@@ -52,6 +52,7 @@ The interface is in English and Ukrainian — switch it in the sidebar or in *Se
 [`ai.html`](ai.html) is a **separate page**: a model reads the type, number, date, counterparty, tax code and amounts from scans; you confirm anything doubtful; files are saved under proper names with a register. It is not linked from the converter yet, and accuracy on real documents has not been measured.
 
 - **Document list:** statuses, search in all fields, filters by type and period, sorting, choice of columns, totals, bulk actions. Work is kept in the browser between visits (can be turned off).
+- **Without AI:** the browser can read printed Ukrainian text itself (Tesseract and rules): no key, no cost, no requests. On 96 generated documents the type and number were right in all, wrong values appeared only in names (6 of 96), some dates, codes and totals were left empty. Real scans have not been measured. Table rows, custom fields and handwriting are not read this way.
 - **Checking:** the scan next to the fields, the place each value came from, zoom, keyboard only if you like. Table rows (goods and services) are optional.
 - **Packs:** one scan with several documents is split by hand, evenly, at blank pages or where the model suggests. PDF pages are copied without loss.
 - **Counterparties:** the list fills itself from confirmed documents; one name per tax code, a default category, an “always check” rule.
@@ -87,7 +88,7 @@ Writing directly into folders uses the File System Access API; the browser asks 
 
 ## Privacy
 
-This is about the converter, `index.html`. The AI cabinet does send page images to the model, see above.
+This is about the converter, `index.html`. The AI cabinet does send page images to the model, unless reading without AI is chosen, see above.
 
 - Everything runs in your browser. Your files are never uploaded anywhere — there is no server.
 - No usage statistics, analytics, cookies or tracking. Settings and history are kept only in your browser's local storage.
@@ -100,7 +101,7 @@ Each built page is a single HTML file. The build takes `src/scan-converter.html`
 
 ```bash
 npm install
-npm run build      # → index.html and ai.html (~1.1 MB each)
+npm run build      # → index.html (~1.3 MB) and ai.html (~5.3 MB)
 ```
 
 ### Tests
@@ -135,7 +136,7 @@ tests/bas/                tests of the BAS module (OneScript in Docker)
 
 ## Built with
 
-[PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0) · [pdf-lib](https://pdf-lib.js.org/) (MIT) · [UTIF.js](https://github.com/photopea/UTIF.js) (MIT) · [JSZip](https://stuk.github.io/jszip/) (MIT) · [jsQR](https://github.com/cozmo/jsQR) (Apache 2.0) · [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) · [IBM Plex Sans](https://github.com/IBM/plex) (SIL OFL 1.1). See [NOTICE](NOTICE).
+[PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0) · [pdf-lib](https://pdf-lib.js.org/) (MIT) · [UTIF.js](https://github.com/photopea/UTIF.js) (MIT) · [JSZip](https://stuk.github.io/jszip/) (MIT) · [Tesseract](https://github.com/naptha/tesseract.js-core) (Apache 2.0) · [jsQR](https://github.com/cozmo/jsQR) (Apache 2.0) · [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) · [IBM Plex Sans](https://github.com/IBM/plex) (SIL OFL 1.1). See [NOTICE](NOTICE).
 
 ## Author
 
