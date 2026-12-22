@@ -1,0 +1,284 @@
+{
+ "format": "scan-converter-bas",
+ "version": 1,
+ "created": "2026-12-22T10:00:00",
+ "own": [
+  "00000000"
+ ],
+ "documents": [
+  {
+   "id": "sample-01",
+   "kind": "receipt",
+   "table": "goods",
+   "file": "Приклад/2026/Зразок_01.pdf",
+   "type": "Видаткова накладна",
+   "number": "ЗР-1",
+   "date": "2026-12-14",
+   "party": {
+    "name": "ТОВ «Приклад Постач»",
+    "short": "Приклад Постач",
+    "code": "12345678"
+   },
+   "contract": "",
+   "currency": "UAH",
+   "category": "",
+   "total": 1200,
+   "vat": 200,
+   "vat_included": false,
+   "sums_match": true,
+   "rows": [
+    {
+     "name": "Папір А4",
+     "unit": "пач",
+     "qty": 2,
+     "price": 300,
+     "sum": 600,
+     "rate": "20",
+     "vat": 120
+    },
+    {
+     "name": "Ручка кулькова",
+     "unit": "шт",
+     "qty": 10,
+     "price": 40,
+     "sum": 400,
+     "rate": "20",
+     "vat": 80
+    }
+   ]
+  },
+  {
+   "id": "sample-02",
+   "kind": "receipt",
+   "table": "goods",
+   "file": "Приклад/2026/Зразок_02.pdf",
+   "type": "Видаткова накладна",
+   "number": "ЗР-2",
+   "date": "2026-12-15",
+   "party": {
+    "name": "ТОВ «Приклад Постач»",
+    "short": "Приклад Постач",
+    "code": "12345678"
+   },
+   "contract": "",
+   "currency": "UAH",
+   "category": "",
+   "total": 100,
+   "vat": 16.67,
+   "vat_included": true,
+   "sums_match": true,
+   "rows": [
+    {
+     "name": "Папір А4",
+     "unit": "пач",
+     "qty": 1,
+     "price": 33.33,
+     "sum": 33.33,
+     "rate": "20",
+     "vat": 5.56
+    },
+    {
+     "name": "Папка",
+     "unit": "шт",
+     "qty": 2,
+     "price": 33.335,
+     "sum": 66.67,
+     "rate": "20",
+     "vat": 11.11
+    }
+   ]
+  },
+  {
+   "id": "sample-03",
+   "kind": "receipt",
+   "table": "services",
+   "file": "Приклад/2026/Зразок_03.pdf",
+   "type": "Акт",
+   "number": "ЗР-3",
+   "date": "2026-12-15",
+   "party": {
+    "name": "ФОП Зразок Тест Тестович",
+    "short": "Зразок Т. Т.",
+    "code": "1234567890"
+   },
+   "contract": "",
+   "currency": "UAH",
+   "category": "",
+   "total": 5000,
+   "vat": 0,
+   "vat_included": false,
+   "sums_match": true,
+   "rows": [
+    {
+     "name": "Оренда приміщення за грудень",
+     "unit": "міс",
+     "qty": 1,
+     "price": 5000,
+     "sum": 5000,
+     "rate": "none",
+     "vat": 0
+    }
+   ]
+  },
+  {
+   "id": "sample-04",
+   "kind": "receipt",
+   "table": "goods",
+   "file": "Приклад/2026/Зразок_04.pdf",
+   "type": "Видаткова накладна",
+   "number": "ЗР-4",
+   "date": "2026-12-16",
+   "party": {
+    "name": "ТОВ «Приклад Постач»",
+    "short": "Приклад Постач",
+    "code": "12345678"
+   },
+   "contract": "",
+   "currency": "UAH",
+   "category": "",
+   "total": 221,
+   "vat": 28,
+   "vat_included": false,
+   "sums_match": true,
+   "rows": [
+    {
+     "name": "",
+     "unit": "",
+     "qty": 1,
+     "price": 221,
+     "sum": 221,
+     "rate": null,
+     "vat": null
+    }
+   ]
+  },
+  {
+   "id": "sample-05",
+   "kind": "sale",
+   "table": "goods",
+   "file": "Приклад/2026/Зразок_05.pdf",
+   "type": "Видаткова накладна",
+   "number": "ЗР-5",
+   "date": "2026-12-17",
+   "party": {
+    "name": "ТОВ «Приклад Постач»",
+    "short": "Приклад Постач",
+    "code": "12345678"
+   },
+   "contract": "",
+   "currency": "UAH",
+   "category": "",
+   "total": 300,
+   "vat": 50,
+   "vat_included": false,
+   "sums_match": true,
+   "rows": [
+    {
+     "name": "Ручка кулькова",
+     "unit": "шт",
+     "qty": 5,
+     "price": 50,
+     "sum": 250,
+     "rate": "20",
+     "vat": 50
+    }
+   ]
+  },
+  {
+   "id": "sample-06",
+   "kind": "sale",
+   "table": "services",
+   "file": "Приклад/2026/Зразок_06.pdf",
+   "type": "Акт",
+   "number": "ЗР-6",
+   "date": "2026-12-17",
+   "party": {
+    "name": "ТОВ «Приклад Постач»",
+    "short": "Приклад Постач",
+    "code": "12345678"
+   },
+   "contract": "",
+   "currency": "UAH",
+   "category": "",
+   "total": 1200,
+   "vat": 200,
+   "vat_included": false,
+   "sums_match": true,
+   "rows": [
+    {
+     "name": "Консультація",
+     "unit": "год",
+     "qty": 2,
+     "price": 500,
+     "sum": 1000,
+     "rate": "20",
+     "vat": 200
+    }
+   ]
+  },
+  {
+   "id": "sample-07",
+   "kind": "supplier_invoice",
+   "table": "goods",
+   "file": "Приклад/2026/Зразок_07.pdf",
+   "type": "Рахунок",
+   "number": "ЗР-7",
+   "date": "2026-12-18",
+   "party": {
+    "name": "ТОВ «Приклад Постач»",
+    "short": "Приклад Постач",
+    "code": "12345678"
+   },
+   "contract": "",
+   "currency": "UAH",
+   "category": "",
+   "total": 1800,
+   "vat": 300,
+   "vat_included": false,
+   "sums_match": true,
+   "rows": [
+    {
+     "name": "Папір А4",
+     "unit": "пач",
+     "qty": 5,
+     "price": 300,
+     "sum": 1500,
+     "rate": "20",
+     "vat": 300
+    }
+   ]
+  },
+  {
+   "id": "sample-08",
+   "kind": "receipt",
+   "table": "goods",
+   "file": "Приклад/2026/Зразок_08.pdf",
+   "type": "Видаткова накладна",
+   "number": "ЗР-8",
+   "date": "",
+   "party": {
+    "name": "ТОВ «Без Коду»",
+    "short": "Без Коду",
+    "code": ""
+   },
+   "contract": "",
+   "currency": "UAH",
+   "category": "",
+   "total": 50,
+   "vat": 8.33,
+   "vat_included": false,
+   "sums_match": false,
+   "rows": [
+    {
+     "name": "Папка",
+     "unit": "шт",
+     "qty": 3,
+     "price": 10,
+     "sum": 30,
+     "rate": "20",
+     "vat": 6
+    }
+   ]
+  }
+ ]
+}
