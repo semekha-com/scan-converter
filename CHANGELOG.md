@@ -8,6 +8,7 @@
 - Page check: after every run the number of pages made is compared with the number in the source files; a created PDF is opened again and its pages are counted; files written into folders are checked by size
 - One damaged page no longer stops the rest of the file: the other pages are made, the failed ones are listed, and the next folder search retries them. A page whose data is cut off is reported instead of coming out blank
 - Folder mode: two files that would get the same page name are reported instead of one overwriting the other; the Excel report has a “Created” column
+- Fixed: large solid black areas (codes, logos) no longer turn hollow when a clean page is saved as black and white
 - Source split into modules (`src/converter/`, `src/shared/`); the build checks their syntax
 
 ## 1.5 — 2026-12-21
