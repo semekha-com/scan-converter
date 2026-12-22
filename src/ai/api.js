@@ -153,7 +153,7 @@ async function run(list,model=set.model,compare=false,again=false){
   else if(!ac.signal.aborted&&!compare){const L=links(),r=todo.filter(d=>stOf(d,L)==='review').length;
     note={t:T('Прочитано '+pl(todo.length-bad,'документ','документи','документів')+'.','Read '+enPl(todo.length-bad,'document')+'.')+(r?T(' Чекають вашої перевірки: ',' Waiting for your check: ')+r+'.':'')+(bad?T(' З помилкою: ',' With errors: ')+bad+' ('+last+').':''),bad:bad===todo.length,go:r&&curView==='docs'?'review':''};}
   else if(compare&&bad)note={bad:true,t:T('Не прочитано: ','Not read: ')+bad+' ('+last+').'};
-  draw();
+  await released();draw();
 }
 function box(html,yes,no=T('Скасувати','Cancel'),danger){
   const g=$('ask');g.innerHTML=html+'<div class="btns"><button type="button" id="askN">'+no+'</button><button type="button" class="'+(danger?'dang':'pri')+'" id="askY">'+yes+'</button></div>';

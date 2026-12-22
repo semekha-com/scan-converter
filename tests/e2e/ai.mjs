@@ -185,6 +185,14 @@ export async function run() {
     t('pack: split without losing pages', /pack_стор1-2\.pdf/.test(await text('#tbl')) && /pack_стор4-5\.pdf/.test(await text('#tbl')), await text('#tbl'));
     await open('pack_стор4-5'); const [dp] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=orig]')]);
     t('pack: a part is a real two-page PDF', (await PDFDocument.load(readFileSync(await dp.path()))).getPageCount() === 2);
+    // the toolbar is redrawn while files are being counted: a button held down at that moment must still work
+    const many = Array.from({ length: 250 }, (_, i) => ({ name: `many${i}.pdf`, mimeType: 'application/pdf', buffer: readFileSync(packFile) }));
+    await page.click('[data-act=list]'); await page.setInputFiles('#files', many); await page.waitForFunction(() => /252/.test(document.getElementById('tabs').textContent)); await open('pack_стор4-5');
+    await page.evaluate(() => { window.redraws = 0; new MutationObserver(() => { window.redraws++; }).observe(document.getElementById('tb'), { childList: true }); });
+    const redraws = () => page.evaluate(() => window.redraws), hold = await page.locator('[data-act=orig]').boundingBox(); await page.mouse.move(hold.x + hold.width / 2, hold.y + hold.height / 2);
+    await page.mouse.down(); const r0 = await redraws(); await page.waitForTimeout(400); const r1 = await redraws();
+    const held = page.waitForEvent('download', { timeout: 5000 }).catch(() => null); await page.mouse.up(); const file = await held; await page.waitForTimeout(400); const r2 = await redraws();
+    t('a click is not lost while the toolbar is being redrawn', !!file && r1 === r0 && r2 > r1, `${r0} → ${r1} → ${r2}, file: ${!!file}`);
     await wipe();
 
     // table rows

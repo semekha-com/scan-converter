@@ -5,7 +5,8 @@
 
 ## 1.9 — 2026-12-22
 - Whole folder: packs with QR sheets are split into documents. Each PDF or TIFF with sheets gets its own subfolder with one PDF per document and a list, `_split.csv` (file, pages, which pages of the pack). Works with auto-repeat, which waits until a file has not changed for 10 seconds
-- A pack counts as done while its list is there and is newer than the pack, so documents can be renamed or moved. A changed pack is split again, and documents left from the earlier split are named
+- The list also names the pack and its size, so a finished pack is recognised even after its documents or the subfolder are renamed. A new pack always gets a new subfolder (`scan`, `scan_2`, …): a scanner may write to the same `scan.pdf` every day, and earlier documents stay as they are
+- AI cabinet: a button pressed while the toolbar was being redrawn could miss the click
 - Nothing is written if any page of a pack cannot be read; files made by other programs are not overwritten; files without sheets and the originals are left as they are
 - Folder → PDF can turn sideways and upside-down pages upright (off by default)
 

@@ -865,7 +865,7 @@ async function run(list,model=set.model,compare=false,again=false){
   else if(!ac.signal.aborted&&!compare){const L=links(),r=todo.filter(d=>stOf(d,L)==='review').length;
     note={t:T('Прочитано '+pl(todo.length-bad,'документ','документи','документів')+'.','Read '+enPl(todo.length-bad,'document')+'.')+(r?T(' Чекають вашої перевірки: ',' Waiting for your check: ')+r+'.':'')+(bad?T(' З помилкою: ',' With errors: ')+bad+' ('+last+').':''),bad:bad===todo.length,go:r&&curView==='docs'?'review':''};}
   else if(compare&&bad)note={bad:true,t:T('Не прочитано: ','Not read: ')+bad+' ('+last+').'};
-  draw();
+  await released();draw();
 }
 function box(html,yes,no=T('Скасувати','Cancel'),danger){
   const g=$('ask');g.innerHTML=html+'<div class="btns"><button type="button" id="askN">'+no+'</button><button type="button" class="'+(danger?'dang':'pri')+'" id="askY">'+yes+'</button></div>';
@@ -924,7 +924,7 @@ async function cutAi(){
     }
     if(pack===p&&!ac.signal.aborted){p.pages.forEach(x=>{x.cut=starts.has(x.i);x.skip=!!x.sk;delete x.sk;});note={t:T('Модель запропонувала '+pl(segs().length,'документ','документи','документів')+'. Перегляньте межі перед поділом.','The model suggests '+enPl(segs().length,'document')+'. Look through the borders before splitting.')};}
   }catch(e){if(e.name!=='AbortError')note={bad:true,t:T('Не вдалося: ','Failed: ')+e.message};}
-  running=false;stopRun=null;prog=null;draw();
+  running=false;stopRun=null;prog=null;await released();draw();
 }
 /* PDF ділиться без втрат; сторінки TIFF вкладаються в PDF зображеннями 200 dpi */
 async function doSplit(){
@@ -1189,11 +1189,17 @@ function draw(){
   drawNote();
 }
 /* часті зміни під час читання малюємо не частіше ніж 8 разів на секунду */
-let soonT=0;const soonSet=new Set();
-function soon(d){soonSet.add(d);if(soonT)return;soonT=setTimeout(()=>{soonT=0;const me=soonSet.has(cur);soonSet.clear();
+let soonT=0,press=false;const soonSet=new Set();
+/* поки кнопку миші натиснуто, не перемальовуємо: замінена кнопка не отримала б клік */
+document.addEventListener('pointerdown',()=>{press=true;},true);
+for(const k of ['pointerup','pointercancel'])document.addEventListener(k,()=>{setTimeout(()=>{press=false;},0);},true);
+window.addEventListener('blur',()=>{press=false;});
+const released=async()=>{while(press)await new Promise(r=>setTimeout(r,60));};
+function soon(d){soonSet.add(d);if(!soonT)soonT=setTimeout(soonDraw,120);}
+function soonDraw(){if(press){soonT=setTimeout(soonDraw,60);return;}soonT=0;const me=soonSet.has(cur);soonSet.clear();
   if(curView==='docs'){drawTb();drawDocs();}
   else if(curView==='review'){drawTb();if(me){if(cur.st!=='work'||!$('form').querySelector('[data-f]'))drawForm();loadImgs();}}
-  else if(curView==='quality'||curView==='split')drawTb();},120);}
+  else if(curView==='quality'||curView==='split')drawTb();}
 
 /* ================= панель дій ================= */
 const menu=(t,items)=>'<details class="menu"><summary>'+t+'</summary><div>'+items+'</div></details>';

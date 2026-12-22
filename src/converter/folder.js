@@ -198,7 +198,7 @@ $('conv').onclick=async()=>{
         else if(it.made<need){it.state='err';it.note=T('не вийшли ','failed: ')+badPages(bad)+T('; записано ','; written ')+it.made+T(' з ',' of ')+need;}
         else{it.state='ok';it.note=T('створено файлів: ','files created: ')+it.made+' · '+kb(it.inB)+' → '+kb(it.outB);}
       }
-    }catch(e){if(e.message==='зупинено'){it.state='stop';it.note='';}else{it.state='err';it.note=e.message||String(e);}}
+    }catch(e){if(e==='cancel'||e.message==='зупинено'){it.state='stop';it.note='';}else{it.state='err';it.note=e.message||String(e);}}
     if(Date.now()-shown>250){draw();shown=Date.now();}
   }
   bar(1);draw();
@@ -233,7 +233,7 @@ async function autoTick(){
     await $('find').onclick();
     const t=items.filter(i=>TODO.has(i.state)).length;
     if(t)await $('conv').onclick();
-    autoDone+=t;autoLast=T('перевірено о ','checked at ')+hm(Date.now())+T(' · за сеанс оброблено: ',' · processed this session: ')+autoDone;
+    autoDone+=items.filter(i=>i.state==='ok').length;autoLast=T('перевірено о ','checked at ')+hm(Date.now())+T(' · за сеанс оброблено: ',' · processed this session: ')+autoDone;
   }catch(e){autoLast=T('помилка: ','error: ')+(e.message||e);}
   autoRun=false;autoSched();
 }

@@ -72,14 +72,23 @@ export async function run() {
     ok(tt + 'renamed documents do not come back', /day\.pdf.*Уже зроблено/.test(rows) && !files.includes('Акт 1.pdf'), files + ' · ' + rows);
     // a foreign file with the same name
     await put(p, [['next.pdf', day], ['next/Рахунок.pdf', b64(await pack(sheets, [[999]]))]]); [, , rows, files] = await go();
-    ok(tt + 'a foreign file is not overwritten', /next\.pdf.*чужий файл/.test(rows) && !files.includes('next/_split.csv') && !files.includes('next/Акт 1.pdf'), rows + ' · ' + files);
+    ok(tt + 'an existing subfolder is left alone, the pack gets its own', files.includes('next/Рахунок.pdf') && !files.includes('next/_split.csv') && !files.includes('next/Акт 1.pdf') && files.includes('next_2/Акт 1.pdf') && files.includes('next_2/_split.csv'), rows + ' · ' + files);
+    // the same name, TIFF next to PDF: each pack keeps its own subfolder, also when the second one comes later
+    await put(p, [['next.tif', b64(readFileSync(join(REPO, 'tests/e2e/fixtures/g4.tif')))]]); [, , rows] = await go();
+    ok(tt + 'a TIFF with the name of a finished PDF is looked at on its own', /next\.pdf[^|]*Уже зроблено[^|]*next_2/.test(rows) && /next\.tif[^|]*Без аркушів QR/.test(rows), rows);
     // a changed pack, a page upside down
     const up = await PDFDocument.create(), f = await up.embedFont(StandardFonts.TimesRoman); up.addPage((await up.copyPages(sheets, [0]))[0]);
     for (const a of [0, 180]) { const g = up.addPage([595, 842]); for (let i = 0; i < 24; i++) g.drawText(`${i + 1}. The buyer confirms that all goods were received in full, amount ${i * 7 + 3}`, a ? { x: 540, y: 100 + i * 26, size: 12, font: f, rotate: degrees(180) } : { x: 55, y: 740 - i * 26, size: 12, font: f }); }
     await p.waitForTimeout(2300); await put(p, [['day.pdf', b64(await bytes(up))]]); await p.evaluate(() => { document.getElementById('b-src-pdf').open = true; }); await p.check('#s-turn');
-    [msg, , rows] = await go(); const rot = (await PDFDocument.load(Buffer.from(await p.evaluate(async () => { const b = new Uint8Array(await (await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('scans')).getDirectoryHandle('day')).getFileHandle('Акт 1.pdf')).getFile()).arrayBuffer()); let s = ''; b.forEach((x) => { s += String.fromCharCode(x); }); return btoa(s); }), 'base64'))).getPages().map((g) => g.getRotation().angle).join();
-    ok(tt + 'a changed pack is split again, the upside-down page is turned', rot === '0,180' && /повернуто сторінок: 1/.test(rows), rot + ' · ' + rows);
-    ok(tt + 'documents left from the previous split are named', /Лишилися від попереднього поділу, перевірте: Рахунок\.pdf/.test(rows) && (await list(p)).includes('day/Рахунок.pdf'), rows);
+    const read = async (path) => Buffer.from(await p.evaluate(async (path) => { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle('scans'); const q = path.split('/'); for (const x of q.slice(0, -1)) d = await d.getDirectoryHandle(x); const b = new Uint8Array(await (await (await d.getFileHandle(q.at(-1))).getFile()).arrayBuffer()); let s = ''; b.forEach((x) => { s += String.fromCharCode(x); }); return btoa(s); }, path), 'base64');
+    const before = await read('day/Рахунок.pdf'); [msg, , rows, files] = await go(); const rot = (await PDFDocument.load(await read('day_2/Акт 1.pdf'))).getPages().map((g) => g.getRotation().angle).join();
+    ok(tt + 'the upside-down page is turned', rot === '0,180' && /повернуто сторінок: 1/.test(rows), rot + ' · ' + rows);
+    ok(tt + 'a scanner reusing the file name does not touch earlier documents', before.equals(await read('day/Рахунок.pdf')) && files.includes('day/Акт підписаний.pdf') && /day\.pdf[^|]*підпапка «day_2»/.test(rows), files + ' · ' + rows);
+    [, , rows, files] = await go(); ok(tt + 'the second pack counts as done', /day\.pdf[^|]*Уже зроблено[^|]*day_2/.test(rows) && !files.includes('day_3'), files + ' · ' + rows);
+    // overwriting only when asked
+    await p.evaluate(() => { document.getElementById('b-scan').open = true; }); await p.selectOption('#s-ex-mode', 'over'); [, , rows, files] = await go();
+    ok(tt + 'overwriting on request stays in the same subfolder', /day\.pdf[^|]*Готово[^|]*day_2/.test(rows) && !files.includes('day_3') && before.equals(await read('day/Рахунок.pdf')), files + ' · ' + rows);
+    await p.evaluate(() => { document.getElementById('b-scan').open = true; }); await p.selectOption('#s-ex-mode', 'skip');
     // auto-repeat takes a new pack by itself, but not while it is still being written
     await p.selectOption('#s-auto', '5'); const t0 = Date.now(); await put(p, [['late.pdf', day]]);
     do { await p.waitForTimeout(400); files = await list(p); } while (!files.includes('late/_split.csv') && Date.now() - t0 < 30000);

@@ -42,11 +42,17 @@ function draw(){
   drawNote();
 }
 /* часті зміни під час читання малюємо не частіше ніж 8 разів на секунду */
-let soonT=0;const soonSet=new Set();
-function soon(d){soonSet.add(d);if(soonT)return;soonT=setTimeout(()=>{soonT=0;const me=soonSet.has(cur);soonSet.clear();
+let soonT=0,press=false;const soonSet=new Set();
+/* поки кнопку миші натиснуто, не перемальовуємо: замінена кнопка не отримала б клік */
+document.addEventListener('pointerdown',()=>{press=true;},true);
+for(const k of ['pointerup','pointercancel'])document.addEventListener(k,()=>{setTimeout(()=>{press=false;},0);},true);
+window.addEventListener('blur',()=>{press=false;});
+const released=async()=>{while(press)await new Promise(r=>setTimeout(r,60));};
+function soon(d){soonSet.add(d);if(!soonT)soonT=setTimeout(soonDraw,120);}
+function soonDraw(){if(press){soonT=setTimeout(soonDraw,60);return;}soonT=0;const me=soonSet.has(cur);soonSet.clear();
   if(curView==='docs'){drawTb();drawDocs();}
   else if(curView==='review'){drawTb();if(me){if(cur.st!=='work'||!$('form').querySelector('[data-f]'))drawForm();loadImgs();}}
-  else if(curView==='quality'||curView==='split')drawTb();},120);}
+  else if(curView==='quality'||curView==='split')drawTb();}
 
 /* ================= панель дій ================= */
 const menu=(t,items)=>'<details class="menu"><summary>'+t+'</summary><div>'+items+'</div></details>';

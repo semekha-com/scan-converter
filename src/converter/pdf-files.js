@@ -152,7 +152,7 @@ $('pmake').onclick=async()=>{
     pmsg((ok?T('Готово, звірено сторінок '+n+': ','Done, '+enPl(n,'page')+' checked: '):T('Створено, але не збережено: ','Created but not saved: '))+desc+note+'.');
     const nf=[...new Set(pItems.map(i=>i.src.name))].length;
     if(ok)hist('Зібрано PDF',desc+T(' з '+pl(nf,'файлу','файлів','файлів'),' from '+enPl(nf,'file'))+(pm()==='keep'?'':enhText()));
-  }catch(err){pmsg(err.message==='зупинено'?T('Зупинено.','Stopped.'):T('Помилка: ','Error: ')+(err.message||err));}
+  }catch(err){pmsg(err==='cancel'||err.message==='зупинено'?T('Зупинено.','Stopped.'):T('Помилка: ','Error: ')+(err.message||err));}
   pLock(false);
   if(estPending&&pItems.length)estimateSoon();
 };
