@@ -19,6 +19,7 @@ function setLang(l){
   if(!LANGS.includes(l)||l===lang)return;
   applyLang(l);refreshAll();hdraw();drawPages();drawOne();draw();autoInfo();
   view(curView);
+  if(!pBusy)$('pmsg').textContent='';
   if(pItems.length&&!pBusy)estimateSoon();
 }
 document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>setLang(b.dataset.lang));

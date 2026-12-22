@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   Semekha Scan Converter — зображення та PDF в обидва боки
-  Версія 1.6 · реліз 22.12.2026
+  Версія 1.7 · реліз 22.12.2026
 
   Copyright 2026 Oleksandr Semekha
   Розроблено за допомогою штучного інтелекту (Claude, Anthropic).
@@ -294,6 +294,11 @@ td.n{text-align:right;white-space:nowrap}
 .pc .th img{max-width:90%;max-height:90%;transition:transform .2s;box-shadow:0 0 0 1px #0002}
 .pc .th i{position:absolute;left:6px;top:6px;z-index:2;pointer-events:none;background:var(--acc);color:#fff;font-style:normal;font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;box-shadow:0 1px 2px #0004}
 .pc .th em{position:absolute;right:6px;top:6px;z-index:2;pointer-events:none;background:#111c;color:#fff;font-style:normal;font-size:10px;font-weight:600;border-radius:4px;padding:1px 5px;box-shadow:0 1px 2px #0004}
+.pc .th{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pc.drag{opacity:.4}.pc.to-l{box-shadow:-4px 0 0 0 var(--acc)}.pc.to-r{box-shadow:4px 0 0 0 var(--acc)}
+body.dragging,body.dragging .th{cursor:grabbing;user-select:none;-webkit-user-select:none}
+.pc.q{border-color:var(--acc)}.pc .mk{position:absolute;left:0;right:0;bottom:0;z-index:2;background:var(--acc);color:#fff;font-size:11px;font-weight:600;text-align:center;padding:2px}
+#ptools,#pfound{margin-bottom:10px;flex-wrap:wrap}.ptool{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:12px;margin-bottom:12px;max-width:560px}.ptool p{margin:0 0 8px}
 .pc .cap{font-size:11px;color:var(--mute);padding:5px 7px 0;overflow-wrap:anywhere;line-height:1.3;margin:0}
 .pc .bt{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:5px}
 .pc .bt button{min-height:32px;padding:0;font-size:15px;justify-content:center}
@@ -306,6 +311,19 @@ td.n{text-align:right;white-space:nowrap}
 </label>
 <div class="stat"><div class="prog" id="pprog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Перебіг обробки" hidden><i></i></div><p class="msg" id="pmsg" role="status" aria-live="polite"></p></div>
 <p class="hint" id="pinfo"></p>
+<div class="btns" id="ptools" hidden>
+<button type="button" id="pundo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Скасувати</button>
+<button type="button" id="predo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>Повернути зміну</button>
+<button type="button" id="pduplex" aria-expanded="false" aria-controls="duplex">Двосторонній скан</button>
+<button type="button" id="pcheck">Знайти порожні й перевернуті</button>
+</div>
+<div class="ptool" id="duplex" hidden>
+<p>Для сканера, що знімає один бік: спершу всі лицьові сторінки, потім усі зворотні. Програма складе їх парами.</p>
+<label class="fl">Зворотні скановано<select id="dupRev"><option value="rev">з останньої до першої (пачку перевернули)</option><option value="same">з першої до останньої</option></select></label>
+<p class="mute" id="dupInfo"></p>
+<div class="btns"><button type="button" id="dupGo">Скласти парами</button></div>
+</div>
+<div class="btns" id="pfound" hidden><button type="button" id="pdelb"></button><button type="button" id="pturn"></button></div>
 <div id="pages"></div>
 </div>
 
@@ -354,16 +372,18 @@ kbd{font:12px "IBM Plex Sans",system-ui;border:1px solid var(--line);border-bott
 <kbd>Ctrl/Cmd+O</kbd><span>Обрати папку або додати файли</span>
 <kbd>Ctrl/Cmd+Enter</kbd><span>Головна дія: знайти / конвертувати / створити PDF</span>
 <kbd>Esc</kbd><span>Зупинити обробку</span>
+<kbd>Ctrl/Cmd+Z, +Shift+Z</kbd><span>Скасувати / повернути зміну сторінок PDF</span>
 <kbd>Alt+1…6</kbd><span>Перейти до розділу меню</span></div></div>
 <div class="card wide"><div class="rel"><b>Semekha Scan Converter <span id="ver2"></span></b><span class="mute">реліз <span id="rel"></span></span><span class="mute">· зображення та PDF — в обидва боки</span></div>
 <div class="feat">
 <div><h3>Розбити на сторінки</h3><ul><li>TIFF і PDF → JPEG або PNG, кожна сторінка окремо</li><li>Формат «Авто»: ч/б сторінки в PNG (у 8 разів менше), фото в JPEG</li><li>Роздільність 150 / 200 / 300 dpi</li><li>Шаблон назв: {назва}, {N}, {дата}, {папка}</li></ul></div>
 <div><h3>Цілі папки</h3><ul><li>Обхід підпапок, список винятків</li><li>Без дублів: готове пропускається, неповне доробляється, змінене переробляється</li><li>Пари TIFF + PDF з однаковою назвою не дублюються</li><li>Автоповтор кожні 5–60 хв, поки програма відкрита</li><li>Звіт Excel із розмірами «було → стало»</li></ul></div>
-<div><h3>Зібрати PDF</h3><ul><li>PDF, JPEG, PNG, TIFF → один PDF; порядок, поворот, видалення сторінок</li><li>Без втрат, задана якість або «не більше X МБ» з прогнозом розміру</li><li>Ч/б сторінки — 1-бітні, у рази менші</li><li>Розділення: по N сторінок, кожна окремо, за файлами, частинами до X МБ</li><li>Ціла папка → PDF; чужі PDF не перезаписуються</li></ul></div>
+<div><h3>Зібрати PDF</h3><ul><li>PDF, JPEG, PNG, TIFF → один PDF; порядок, поворот, видалення сторінок</li><li>Двосторонній скан парами; пошук порожніх і перевернутих сторінок; скасування змін</li><li>Без втрат, задана якість або «не більше X МБ» з прогнозом розміру</li><li>Ч/б сторінки — 1-бітні, у рази менші</li><li>Розділення: по N сторінок, кожна окремо, за файлами, частинами до X МБ</li><li>Ціла папка → PDF; чужі PDF не перезаписуються</li></ul></div>
 <div><h3>Покращення зображення</h3><ul><li>Вирівнювання перекосу й обрізання фону</li><li>Автопокращення, яскравість, контраст, різкість</li><li>Відбілення фону, сірий і чорно-білий режим</li><li>Перегляд «Було / Стане»</li></ul></div>
 <div><h3>Сервіс</h3><ul><li>Історія роботи й експорт в Excel</li><li>Налаштування запам'ятовуються; файл налаштувань для колег</li><li>Працює без інтернету, файли нікуди не надсилаються</li><li>Українська та англійська мова інтерфейсу</li></ul></div>
 </div></div>
 <div class="card"><h2>Що нового</h2><ul class="log">
+<li><b>1.7</b> — сторінки PDF перетягуються мишею або пальцем; скасування кожної зміни; двосторонній скан складається парами; пошук порожніх і перевернутих сторінок.</li>
 <li><b>1.6</b> — обробка у фоні: сторінка не зависає навіть на сотнях аркушів і працює у прихованій вкладці; звірка сторінок після кожного запуску; одна пошкоджена сторінка не зупиняє решту файлу.</li>
 <li><b>1.5</b> — чіткіша темна тема й перемикач теми, зручніше на телефоні та з клавіатури, підтвердження перед очищенням, мережу заборонено в самій сторінці.</li>
 <li><b>1.4</b> — нова назва Semekha Scan Converter в обох мовах, метаданих PDF, звітах Excel і назвах файлів.</li>
@@ -412,6 +432,7 @@ kbd{font:12px "IBM Plex Sans",system-ui;border:1px solid var(--line);border-bott
 /*@file shared/geom.js*/
 /*@file shared/pages.js*/
 /*@file converter/pixels.js*/
+/*@file converter/inspect.js*/
 /*@file converter/engine.js*/
 /*@file converter/worker.js*/
 </script>
@@ -441,6 +462,7 @@ kbd{font:12px "IBM Plex Sans",system-ui;border:1px solid var(--line);border-bott
 /*@file converter/history.js*/
 /*@file converter/views.js*/
 /*@file shared/pages.js*/
+/*@file converter/inspect.js*/
 /*@file converter/engine.js*/
 /*@file converter/run.js*/
 /*@file converter/split.js*/
@@ -449,6 +471,7 @@ kbd{font:12px "IBM Plex Sans",system-ui;border:1px solid var(--line);border-bott
 /*@file converter/folder.js*/
 /*@file converter/split-files.js*/
 /*@file converter/pdf-files.js*/
+/*@file converter/pages-ui.js*/
 /*@file converter/enhance-ui.js*/
 /*@file converter/drop.js*/
 /*@file converter/keys.js*/
