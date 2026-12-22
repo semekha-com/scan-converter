@@ -2,7 +2,7 @@
 //   index.html — the converter, works fully offline, the network is forbidden in the page itself;
 //   ai.html    — the AI cabinet, may talk only to the model API and only with the user's own key.
 // Code used by both lives in src/scan-converter.html between /*@shared name*/ and /*@end*/;
-// src/ai.html pulls it in with /*@use name*/.
+// src/ai.html pulls it in with /*@use name*/ and its own parts with /*@file path*/.
 //   npm install && npm run build
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -30,7 +30,7 @@ const shared = {};
 for (const m of main.matchAll(/\/\*@shared ([\w-]+)\*\/([\s\S]*?)\/\*@end\*\//g)) shared[m[1]] = m[2];
 const pages = {
   'index.html': main.replace(/\/\*@(shared [\w-]+|end)\*\//g, ''),
-  'ai.html': text('src/ai.html').replace(/\/\*@use ([\w-]+)\*\//g, (_, n) => {
+  'ai.html': text('src/ai.html').replace(/\/\*@file ([\w./-]+)\*\//g, (_, f) => text('src/' + f)).replace(/\/\*@use ([\w-]+)\*\//g, (_, n) => {
     if (!(n in shared)) throw new Error('unknown shared block: ' + n);
     return shared[n];
   }),

@@ -47,12 +47,17 @@ The interface is in English and Ukrainian — switch it in the sidebar or in *Se
 
 ## AI cabinet (trial)
 
-[`ai.html`](ai.html) is a **separate page**: a model reads the document type, number, date, counterparty, tax code and amounts from scans, and the files are saved under proper names with an Excel register. It is not linked from the converter yet, and accuracy on real documents has not been measured.
+[`ai.html`](ai.html) is a **separate page**: a model reads the type, number, date, counterparty, tax code and amounts from scans; you confirm anything doubtful; files are saved under proper names with a register. It is not linked from the converter yet, and accuracy on real documents has not been measured.
 
-- **Your own key.** You connect your own Anthropic API key and pay Anthropic directly. The key stays in the browser tab, or in the browser's storage if you ask for that; there is no server of ours.
-- **What is sent:** reduced images of the first and last page, the list of fields and, if you fill it in, your company name. File names are not sent. The page asks for consent first and may contact `api.anthropic.com` only.
-- **Checks without AI:** check digits of Ukrainian company and personal tax codes, net + VAT = total, real dates, duplicates. Anything doubtful, and the first document of every counterparty, waits for a person.
-- **Spending:** estimate before reading and a daily limit in this browser.
+- **Document list:** statuses, search in all fields, filters by type and period, sorting, choice of columns, totals, bulk actions. Work is kept in the browser between visits (can be turned off).
+- **Checking:** the scan next to the fields, the place each value came from, zoom, keyboard only if you like. Table rows (goods and services) are optional.
+- **Packs:** one scan with several documents is split by hand, evenly, at blank pages or where the model suggests. PDF pages are copied without loss.
+- **Counterparties:** the list fills itself from confirmed documents; one name per tax code, a default category, an “always check” rule.
+- **Accuracy:** your corrections against the model's answers, by field; the same documents can be read by another model to compare quality and price.
+- **Export:** ZIP or straight into folders, register in Excel, CSV or JSON.
+- **Checks without AI:** check digits of Ukrainian company and personal tax codes, net + VAT = total, quantity × price, sum of rows, real dates, duplicates.
+- **Your own key.** You connect your own Anthropic API key and pay Anthropic directly. The key stays in the browser tab, or in the browser's storage if you ask for that; there is no server of ours. An estimate is shown before reading and a daily limit applies in this browser.
+- **What is sent:** reduced images of the first and last page (of all pages if you read table rows), page thumbnails if you ask the model to split a pack, the list of fields and, if you fill it in, your company name. File names are not sent. The page asks for consent first and may contact `api.anthropic.com` only.
 
 ## Why are JPEGs larger than the original TIFF?
 
@@ -114,7 +119,7 @@ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/repo -w /repo
 
 ```
 src/scan-converter.html   converter source
-src/ai.html               AI cabinet source
+src/ai.html, src/ai/      AI cabinet source
 build.mjs                 build script (embeds libraries, font and their licences)
 index.html                built app — served by GitHub Pages, also the offline download
 ai.html                   built AI cabinet

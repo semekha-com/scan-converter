@@ -1,10 +1,10 @@
 // AI cabinet (ai.html) against a stand-in for the model API: no key, no real requests.
 import { join } from 'node:path';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { IN, OUT, FILE_URL, BROWSERS, ok, watch } from './common.mjs';
+import { IN, OUT, FILE_URL, BROWSERS, ok, serve, watch } from './common.mjs';
 import { chromium, firefox, webkit } from 'playwright';
-const JSZip = createRequire(import.meta.url)('jszip');
+const req = createRequire(import.meta.url), JSZip = req('jszip'), { PDFDocument, StandardFonts } = req('pdf-lib');
 const BASE = (process.env.BASE || FILE_URL).replace(/index\.html$/, '').replace(/\/?$/, '/') + 'ai.html';
 const KEY = 'sk-ant-test-0000000000000000';
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, x-api-key, anthropic-version, anthropic-dangerous-direct-browser-access, content-type', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
@@ -16,8 +16,8 @@ const error = (status, type, message, details, headers) => ({ status, headers, b
 export async function run() {
   for (const [bn, bt] of [['chromium', chromium], ['firefox', firefox], ['webkit', webkit]].filter(([n]) => BROWSERS.includes(n))) {
     const br = await bt.launch(), ctx = await br.newContext({ acceptDownloads: true, locale: 'uk-UA', viewport: { width: 1360, height: 900 } });
-    const page = await ctx.newPage(), t = (n, c, d) => ok(bn + ': ai — ' + n, c, d), w = watch(page, BASE);
-    const queue = [], seen = [];
+    ctx.setDefaultTimeout(10000); const page = await ctx.newPage(), t = (n, c, d) => ok(bn + ': ai — ' + n, c, d), w = watch(page, BASE);
+    const queue = [], seen = []; let n = 0;
     await page.route('https://api.anthropic.com/**', async (route) => {
       const q = route.request();
       if (q.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: CORS });
@@ -27,12 +27,17 @@ export async function run() {
       await route.fulfill({ status: r.status, headers: { ...CORS, ...r.headers, 'content-type': 'application/json' }, body: JSON.stringify(r.body) });
     });
     const text = (s) => page.textContent(s), val = (id) => page.inputValue(`[data-f=${id}]`);
-    const add = (...n) => page.setInputFiles('#files', n.map((x) => join(IN, x)));
-    const idle = async () => { await page.waitForTimeout(150); await page.waitForFunction(() => document.querySelector('[data-act=run]') && !document.querySelector('.dot.work'), null, { timeout: 60000 }); };
+    const nav = (v) => page.click(`[data-view=${v}]`);
+    const add = async (...n) => { await page.setInputFiles('#files', n.map((x) => join(IN, x))); await page.waitForFunction(() => document.getElementById('tbl')); await page.waitForTimeout(400); };
+    const idle = async () => { await page.waitForTimeout(250); await page.waitForFunction(() => !document.querySelector('[data-act=stop]') && !document.querySelector('.dot.work'), null, { timeout: 60000 }); await page.waitForTimeout(150); };
     const read = async (...r) => { queue.push(...r); await page.click('[data-act=run]'); await idle(); };
-    const clear = async () => { await page.click('[data-act=clear]'); await page.click('[data-act=clear]'); };
+    const tab = (k) => page.click(`[data-st=${k}]`);
+    const dots = (k) => page.locator('#tbl .dot.' + k).count();
+    const open = async (name) => { await tab('all'); await page.locator('[data-doc]', { hasText: name }).first().click(); };
+    const wipe = async () => { await nav('connect'); await page.click('[data-act=wipe]'); await page.click('#askY'); await page.waitForTimeout(150); await nav('docs'); };
     page.on('dialog', (d) => d.accept());
-    await page.goto(BASE);
+    const load = async () => { await page.waitForSelector('body[data-ready]'); };
+    await page.goto(BASE); await load();
 
     // key
     await add('scan.tif'); await page.click('[data-act=run]');
@@ -45,10 +50,10 @@ export async function run() {
     t('key saved on disk only while the box is ticked', kept === KEY && await page.evaluate(() => !localStorage.getItem('sc_ai_key')));
 
     // consent
-    seen.length = 0; await page.click('[data-view=queue]'); await page.click('[data-act=run]');
+    seen.length = 0; await page.click('[data-view=docs]'); await page.click('[data-act=run]');
     t('asks before sending', await page.isVisible('#ask') && /api\.anthropic\.com/.test(await text('#ask')) && seen.length === 0);
     await page.click('#askN'); await page.waitForTimeout(150);
-    t('cancel sends nothing', seen.length === 0 && await page.locator('.dot.new').count() === 1);
+    t('cancel sends nothing', seen.length === 0 && await dots('new') === 1);
     queue.push(reply(GOOD)); await page.click('[data-act=run]'); await page.click('#askY'); await idle();
 
     // request
@@ -58,8 +63,9 @@ export async function run() {
     t('file name is not sent', !/scan\.tif/.test(JSON.stringify(b)));
 
     // review
-    t('first document of a counterparty waits for a person', await page.locator('.dot.review').count() === 1 && /перший документ/.test(await text('#i-party')), await text('#form'));
-    t('scanned text is shown as text', await val('party') === 'ТОВ «Приклад <b>x</b>»' && await page.locator('#list b b, #oname b').count() === 0);
+    t('first document of a counterparty waits for a person', await dots('review') === 1 && /новий контрагент/.test(await text('#tbl')), await text('#tbl'));
+    await open('scan.tif'); await page.waitForSelector('.sheet img');
+    t('scanned text is shown as text', await val('party') === 'ТОВ «Приклад <b>x</b>»' && await page.locator('#oname b').count() === 0);
     await page.focus('[data-f=total]');
     t('field shows its place on the right page', await page.locator('.mk').count() === 1 && await page.getAttribute('[data-pg="1"]', 'aria-pressed') === 'true');
     t('name built from fields', /Приклад -b-x-b-_Акт_45-2_2026-12-14\.tif/.test(await text('#oname')), await text('#oname'));
@@ -73,82 +79,188 @@ export async function run() {
     t('totals that do not add up are caught', /не дорівнює/.test(await text('#i-total')));
     await page.fill('[data-f=total]', '1 200,00'); await page.fill('[data-f=party]', 'ТОВ «Приклад»');
     if (bn === 'chromium') { await page.focus('[data-f=party]'); await page.screenshot({ path: join(OUT, 'shots', 'ai-review.png') }); }
+    await page.click('[data-act=zIn]'); await page.focus('[data-f=total]');
+    t('zoom keeps the marked place in view', await page.evaluate(() => { const v = document.querySelector('.vp').getBoundingClientRect(), m = document.querySelector('.mk').getBoundingClientRect(); return m.top >= v.top - 5 && m.bottom <= v.bottom + 5 && m.left >= v.left - 5 && m.right <= v.right + 5; }));
     await page.keyboard.press('Control+Enter');
-    t('confirmed from the keyboard', await page.locator('.dot.done').count() === 1);
+    t('confirmed from the keyboard, back to the list', await dots('done') === 1 && /Усе перевірено/.test(await text('#note')));
 
-    // second and third documents: known counterparty, duplicate
+    // known counterparty, duplicate
     await add('doc.pdf'); await read(reply({ ...GOOD, number: f('46') }));
-    t('known counterparty, all checks pass: ready without a person', await page.locator('.dot.ready').count() === 1, await text('#list'));
+    t('known counterparty, all checks pass: ready without a person', await dots('ready') === 1, await text('#tbl'));
     await add('photo.png'); await read(reply({ ...GOOD, date: f('2026-12-14', false) }));
-    await page.click('[data-doc="3"]');
+    await open('photo.png');
     t('duplicate and unsure value go to review', /уже є: scan\.tif/.test(await text('#i-number')) && /не певна/.test(await text('#i-date')));
     t('one-page file sends one image', seen.at(-1).b.messages[0].content.filter((c) => c.type === 'image').length === 1);
 
+    // work survives a reload; counterparties
+    await page.reload(); await load();
+    t('work survives a reload', await page.locator('[data-doc]').count() === 3 && await dots('done') === 1 && await dots('review') === 1, await text('#work'));
+    await open('scan.tif'); await page.waitForSelector('.sheet img');
+    t('scan opens after a reload', await val('total') === '1 200,00');
+    await nav('parties'); await page.waitForSelector('#pt table');
+    t('counterparty learned from the confirmed document', await page.inputValue('[data-pk=name]') === 'ТОВ «Приклад»' && await page.inputValue('[data-pk=code]') === '14360570' && await text('[data-pf]') === '3');
+    await page.fill('[data-pk=name]', 'ТОВ «Зразок»'); await page.fill('[data-pk=cat]', 'Оренда'); await page.locator('[data-pk=cat]').blur(); await page.check('[data-pc]');
+    if (bn === 'chromium') await page.screenshot({ path: join(OUT, 'shots', 'ai-parties.png') });
+    await nav('docs');
+    t('rule “always check” sends ready documents to review', await dots('ready') === 0 && await dots('review') === 2, await text('#tbl'));
+    await nav('parties'); await page.waitForSelector('[data-pc]'); await page.uncheck('[data-pc]'); await nav('docs');
+
+    // list: search, tabs, sorting, columns, totals
+    t('totals of the list', /3\s600,00/.test(await text('#ft2')), await text('#ft2'));
+    await page.fill('#fq', '46 зразок'); await page.waitForTimeout(250);
+    t('search in all fields', await page.locator('[data-doc]').count() === 1 && await page.evaluate(() => document.activeElement.id === 'fq'));
+    await page.click('[data-act=fclr]'); await page.click('[data-sort=number]'); await page.click('[data-sort=number]');
+    t('sorting', (await text('[data-row] .fn')) === 'doc.pdf', await text('[data-row] .fn')); await page.click('[data-sort=number]');
+    await page.click('.fb .menu summary'); await page.check('[data-col=cat]'); await page.keyboard.press('Escape');
+    t('extra column and the category from the counterparty', (await text('#tbl')).split('Оренда').length === 4);
+    if (bn === 'chromium') await page.screenshot({ path: join(OUT, 'shots', 'ai-list.png') });
+    await tab('review'); t('status tab', await page.locator('[data-doc]').count() === 1); await tab('act');
+
+    // accuracy: two confirmed documents, one party corrected
+    await open('doc.pdf'); await page.keyboard.press('Control+Enter'); await nav('quality');
+    t('accuracy counts corrections', /50%/.test(await text('#work')) && /Контрагент50%/.test((await text('#work')).replace(/\s/g, '')), await text('#work'));
+    queue.push(reply(GOOD), reply({ ...GOOD, total: f('1.00') })); n = seen.length; await page.click('[data-act=compare]'); await page.click('#askY'); await idle();
+    t('another model reads the same set, confirmed fields stay', seen.length === n + 2 && seen.at(-1).b.model === 'claude-sonnet-5-6' && /Sonnet/.test(await text('#work table')), await text('#work'));
+    if (bn === 'chromium') await page.screenshot({ path: join(OUT, 'shots', 'ai-quality.png') });
+    await nav('docs'); await open('doc.pdf'); t('comparison changes no fields', await val('number') === '46' && await page.isDisabled('#okb')); await page.click('[data-act=list]');
+
     // export
-    let [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=saveZip]')]);
+    await tab('act'); let [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=saveZip]')]);
     const z = await JSZip.loadAsync(readFileSync(await dl.path())), names = Object.keys(z.files).filter((n) => !z.files[n].dir).sort();
-    t('ZIP: checked files in folders plus the register', names.length === 3 && names[0] === 'Приклад/2026/Приклад_Акт_45-2_2026-12-14.tif' && names[1] === 'Приклад/2026/Приклад_Акт_46_2026-12-14.pdf' && /^реєстр_.*xlsx$/.test(names[2]), names.join());
+    t('ZIP: checked files in folders plus the register', names.length === 3 && names[0] === 'Зразок/2026/Зразок_Акт_45-2_2026-12-14.tif' && names[1] === 'Зразок/2026/Зразок_Акт_46_2026-12-14.pdf' && /^реєстр_.*xlsx$/.test(names[2]), names.join());
     t('originals are untouched', Buffer.compare(await z.file(names[0]).async('nodebuffer'), readFileSync(join(IN, 'scan.tif'))) === 0);
     const sheet = await (await JSZip.loadAsync(await z.file(names[2]).async('nodebuffer'))).file('xl/worksheets/sheet1.xml').async('string');
-    t('register has fields and notes', /<v>1200<\/v>/.test(sheet) && /уже є/.test(sheet));
-    t('says what was not saved', /Не збережено 1/.test(await text('#note')), await text('#note'));
+    t('register has fields and category', /<v>1200<\/v>/.test(sheet) && /Оренда/.test(sheet));
+    t('saved documents leave the work list', /Ще не збережено: 1/.test(await text('#note')) && await page.locator('[data-doc]').count() === 1, await text('#note'));
+    await tab('out'); t('and stay in the archive', await page.locator('[data-doc]').count() === 2);
+    const grab = async (a) => { await page.click('#tb .menu summary'); const [d] = await Promise.all([page.waitForEvent('download'), page.click(`[data-act=${a}]`)]); return readFileSync(await d.path(), 'utf8'); };
+    await tab('all'); const cs = await grab('csv'), js = JSON.parse(await grab('json'));
+    t('CSV for Excel', cs.startsWith('\ufeffОригінал;') && cs.split('\r\n').length === 4 && /;1200;/.test(cs), cs.slice(0, 300));
+    t('JSON', js.length === 3 && js[0].total === 1200 && js[0].status === 'out' && js[0].file.startsWith('Зразок/2026/'), JSON.stringify(js[0]));
+
+    // selection
+    await page.check('[data-sel=all]'); t('selection', /Вибрано: 3/.test(await text('#tb')));
+    await page.click('[data-act=catSel]'); await page.fill('#bc', '=1+1'); await page.click('#askY'); await page.waitForTimeout(100);
+    t('category for the selection, formulas are defused in CSV', (await grab('csv')).split(";'=1+1;").length === 4);
+    await page.click('[data-act=unsel]');
 
     // spending
     const use = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('sc_ai_use')))[0]);
-    t('spending counted', use.n === 3 && Math.abs(use.usd - 0.144) < 1e-9, JSON.stringify(use));
-    await page.click('[data-view=spend]'); await page.fill('[data-s=limit]', '0.15'); await page.locator('[data-s=limit]').blur(); await page.click('[data-view=queue]');
+    t('spending counted', use.n === 5 && Math.abs(use.usd - 0.192) < 1e-9, JSON.stringify(use));
+    await page.click('[data-view=spend]'); await page.fill('[data-s=limit]', '0.2'); await page.locator('[data-s=limit]').blur(); await page.click('[data-view=docs]');
     const before = seen.length; await add('doc.pdf'); await page.click('[data-act=run]'); await page.waitForFunction(() => /ліміт/.test(document.getElementById('note').textContent));
     t('daily limit stops reading', seen.length === before);
-    await page.click('[data-view=spend]'); await page.fill('[data-s=limit]', '50'); await page.locator('[data-s=limit]').blur(); await page.click('[data-view=queue]');
+    await page.click('[data-view=spend]'); await page.fill('[data-s=limit]', '50'); await page.locator('[data-s=limit]').blur(); await page.click('[data-view=docs]');
 
     // failures
     let n0 = seen.length; await read(error(529, 'overloaded_error', 'x', null, { 'retry-after': '1' }), reply(GOOD));
-    t('overload is retried', seen.length === n0 + 2 && await page.locator('.dot.err').count() === 0);
-    await clear();
-    await add('photo.png'); await read(reply({}, 'schema_enforcement_failed'));
-    t('incomplete answer is an error, not data', await page.locator('.dot.err').count() === 1);
-    await page.click('[data-act=manual]'); await page.fill('[data-f=number]', '7');
-    t('can be filled in by hand', await page.locator('.dot.review').count() === 1);
-    await clear(); await add('photo.png'); await read(reply({}, 'refusal'));
-    t('refusal explained', /відмовилася/.test(await text('#form')));
-    await clear(); await add('scan.tif', 'doc.pdf', 'photo.png'); n0 = seen.length;
+    t('overload is retried', seen.length === n0 + 2 && await dots('err') === 0);
+    await wipe(); await add('photo.png'); await read(reply({}, 'schema_enforcement_failed'));
+    t('incomplete answer is an error, not data', await dots('err') === 1);
+    await open('photo.png'); await page.click('[data-act=manual]'); await page.fill('[data-f=number]', '7'); await page.click('[data-act=list]');
+    t('can be filled in by hand', await dots('review') === 1);
+    await open('photo.png'); await read0b(reply({}, 'refusal'));
+    async function read0b(x) { queue.push(x); await page.click('[data-act=again]'); await idle(); }
+    t('a failed second reading keeps the fields', await val('number') === '7' && /відмовилася/.test(await text('#note')), await text('#note'));
+    await wipe(); await add('scan.tif', 'doc.pdf', 'photo.png'); n0 = seen.length;
     const bad = error(401, 'authentication_error', 'invalid x-api-key', null, { 'x-should-retry': 'false' }); await read(bad, bad, bad); queue.length = 0;
-    t('rejected key stops the queue and keeps the documents', /ключ не підійшов/.test(await text('#note')) && await page.locator('.dot.new').count() === 3 && seen.length - n0 <= 3, await text('#note'));
-    await clear(); await add('photo.png'); queue.push({ hang: true }); await page.click('[data-act=run]'); await page.waitForFunction(() => document.querySelector('.sheet img')); await page.waitForTimeout(300);
+    t('rejected key stops the queue and keeps the documents', /ключ не підійшов/.test(await text('#note')) && await dots('new') === 3 && seen.length - n0 <= 3, await text('#note'));
+    await wipe(); await add('photo.png'); n0 = seen.length; queue.push({ hang: true }); await page.click('[data-act=run]'); await page.waitForFunction(() => document.querySelector('.dot.work')); for (let i = 0; i < 50 && seen.length === n0; i++) await page.waitForTimeout(100);
     await page.keyboard.press('Escape'); await idle();
-    t('Esc stops, the document stays waiting', await page.locator('.dot.new').count() === 1);
-    await clear();
+    t('Esc stops, the document stays waiting', await dots('new') === 1);
+    await wipe();
+
+    // pack: 5 pages, the third is blank
+    const pd = await PDFDocument.create(), font = await pd.embedFont(StandardFonts.Helvetica);
+    for (let i = 0; i < 5; i++) { const g = pd.addPage([595, 842]); if (i !== 2) for (let k = 0; k < 20; k++) g.drawText('Page ' + (i + 1) + ' some text of the document line ' + k, { x: 60, y: 780 - k * 30, size: 14, font }); }
+    const packFile = join(OUT, 'pack.pdf'); writeFileSync(packFile, await pd.save());
+    await page.setInputFiles('#files', packFile); await page.waitForFunction(() => /якщо це пачка/.test(document.getElementById('tbl')?.textContent || ''));
+    await page.click('[data-doc]'); await page.click('[data-act=split]'); await page.waitForFunction(() => document.querySelectorAll('.pg').length === 5 && !document.querySelector('[data-act=cutBlank]').disabled);
+    await page.click('[data-act=cutBlank]');
+    t('pack: blank page separates documents', await page.locator('.sg').count() === 2 && await page.locator('.pg.off').count() === 1, await text('#pack'));
+    queue.push(reply({ starts: [1, 4, 5, 99], blank: [3] })); await page.click('[data-act=cutAi]'); await idle();
+    t('pack: the model suggests borders, wrong page numbers are ignored', await page.locator('.sg').count() === 3 && await page.locator('.pg.off').count() === 1 && seen.at(-1).b.messages[0].content.filter((c) => c.type === 'image').length === 5, await text('#pack'));
+    if (bn === 'chromium') await page.screenshot({ path: join(OUT, 'shots', 'ai-split.png') });
+    await page.click('[data-cut="4"]'); await page.click('[data-act=doSplit]'); await page.waitForFunction(() => document.querySelectorAll('[data-doc]').length === 2);
+    t('pack: split without losing pages', /pack_стор1-2\.pdf/.test(await text('#tbl')) && /pack_стор4-5\.pdf/.test(await text('#tbl')), await text('#tbl'));
+    await open('pack_стор4-5'); const [dp] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=orig]')]);
+    t('pack: a part is a real two-page PDF', (await PDFDocument.load(readFileSync(await dp.path()))).getPageCount() === 2);
+    await wipe();
+
+    // table rows
+    await nav('fields'); await page.check('[data-s=lines]'); await nav('docs'); await add('doc.pdf');
+    const L = (name, qty, price, sum) => ({ name, qty, unit: 'шт', price, sum });
+    await read(reply({ ...GOOD, lines: [L('Папір', '2', '300.00', '600.00'), L('Ручки', '10', '40.00', '390.00')] }));
+    t('rows are asked for with all pages', !!seen.at(-1).b.output_config.format.schema.properties.lines && seen.at(-1).b.max_tokens === 16000);
+    await open('doc.pdf'); t('row arithmetic is checked', /рядок 2: кількість × ціна/.test(await text('#i-lines')) && /990,00/.test(await text('#i-lines')), await text('#i-lines'));
+    await page.fill('[data-l="1"][data-k=sum]', '400.00'); t('corrected rows pass', await text('#i-lines') === '');
+    if (bn === 'chromium') { await page.locator('#lines').scrollIntoViewIfNeeded(); await page.screenshot({ path: join(OUT, 'shots', 'ai-lines.png') }); }
+    await page.click('[data-act=list]'); await page.click('#tb .menu summary'); const [dx] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=xlsx]')]);
+    const s2 = (await JSZip.loadAsync(readFileSync(await dx.path()))).file('xl/worksheets/sheet2.xml'); t('rows go to their own sheet', !!s2 && /Папір/.test(await s2.async('string')));
+    await nav('fields'); await page.uncheck('[data-s=lines]');
+
+    // storage off: nothing left on disk; move settings
+    await nav('connect'); const [ds] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=setup]')]), cfg = readFileSync(await ds.path(), 'utf8');
+    t('settings file has rules but no key and no documents', /Зразок/.test(cfg) && !cfg.includes(KEY) && !/doc\.pdf/.test(cfg));
+    await page.uncheck('#store'); await page.waitForFunction(() => !document.getElementById('store').disabled && !document.getElementById('store').checked);
+    const left0 = await page.evaluate(() => new Promise((r) => { const q = indexedDB.open('sc_ai'); q.onsuccess = () => { const d = q.result, x = d.transaction(['docs', 'files', 'parties']), a = ['docs', 'files', 'parties'].map((n) => x.objectStore(n).count()); x.oncomplete = () => { d.close(); r(a.map((c) => c.result).join()); }; }; }));
+    await nav('docs'); t('storage off: disk is empty, the tab still has the work', left0 === '0,0,0' && await page.locator('[data-doc]').count() === 1, left0);
+    await page.reload(); await load(); t('storage off: gone after a reload', await page.locator('[data-doc]').count() === 0);
+    await nav('connect'); await page.check('#store'); await page.setInputFiles('#cfg', { name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(cfg) }); await page.waitForFunction(() => /контрагентів: 1/.test(document.getElementById('note').textContent));
+    await page.setInputFiles('#cfg', { name: 'c.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"x"}') }); await page.waitForFunction(() => /не файл/.test(document.getElementById('note').textContent)); t('settings move to another computer, foreign files are refused', true);
 
     // settings: own field and folder template
     await page.click('[data-view=fields]'); await page.uncheck('[data-on=vat]'); await page.click('[data-act=cadd]'); await page.fill('[data-cn="0"]', 'Номер договору'); await page.fill('[data-ch="0"]', 'вказаний як підстава');
     await page.click('[data-view=names]'); await page.fill('[data-s=dir]', '../{контрагент}/{немає}'); await page.fill('[data-s=name]', '{номер договору}_{номер}');
     t('unknown token reported, folder cannot climb up', /немає/.test(await text('#ex')) && !/\.\./.test(await text('#ex')), await text('#ex'));
-    await page.reload(); await page.click('[data-view=queue]'); await add('photo.png'); await page.click('[data-act=run]');
-    queue.push(reply({ ...GOOD, x1: f('Д-9') })); await page.click('#askY'); await idle();
+    await page.reload(); await load(); await add('photo.png'); await page.click('[data-act=run]');
+    queue.push(reply({ ...GOOD, x1: f('Д-9') })); await page.click('#askY'); await idle(); await open('photo.png');
     const sc = seen.at(-1).b.output_config.format.schema;
-    t('settings survive a reload and reach the request', !sc.properties.vat && /підстава/.test(sc.properties.x1.description) && await val('x1') === 'Д-9' && /Приклад -b-x-b\/Д-9_45-2\.png/.test(await text('#oname')), await text('#oname'));
+    t('settings survive a reload and reach the request', !sc.properties.vat && /підстава/.test(sc.properties.x1.description) && await val('x1') === 'Д-9' && /Зразок\/Д-9_45-2\.png/.test(await text('#oname')), await text('#oname'));
 
     // languages, narrow screen, network
     let wide = [], left = [];
     await page.setViewportSize({ width: 380, height: 780 });
     for (const lang of ['uk', 'en']) {
       await page.click(`[data-lang=${lang}]`);
-      for (const v of ['fields', 'names', 'spend', 'connect', 'queue']) {
+      for (const v of ['fields', 'names', 'spend', 'connect', 'parties', 'quality', 'docs']) {
         await page.click(`[data-view=${v}]`);
         if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) wide.push(lang + ' ' + v);
-        if (lang === 'en' && v !== 'queue') { const x = (await page.innerText('#main')).replace(/ТОВ «Приклад» → Приклад|ЄДРПОУ|Приклад -b.*|\{номер договору\}|\{немає\}/g, ''); if (/[а-яіїєґ]/i.test(x)) left.push(v + ': ' + x.match(/[а-яіїєґ].{0,30}/i)[0]); }
+        if (lang === 'en' && v !== 'docs' && v !== 'parties') { const x = (await page.innerText('#main')).replace(/ТОВ «Приклад» → Приклад|ЄДРПОУ|Приклад -b.*|\{номер договору\}|\{немає\}/g, ''); if (/[а-яіїєґ]/i.test(x)) left.push(v + ': ' + x.match(/[а-яіїєґ].{0,30}/i)[0]); }
       }
     }
+    await page.click('[data-doc]'); await page.waitForSelector('.sheet img'); if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) wide.push('review');
     t('380 px fits', wide.length === 0, wide.join()); t('English is complete', left.length === 0, left.join(' | '));
     if (bn === 'chromium') {
       await page.screenshot({ path: join(OUT, 'shots', 'ai-mobile.png'), fullPage: true });
       await page.setViewportSize({ width: 1360, height: 900 }); await page.click('[data-lang=uk]');
       for (const v of ['fields', 'names', 'spend', 'connect']) { await page.click(`[data-view=${v}]`); await page.screenshot({ path: join(OUT, 'shots', `ai-${v}.png`) }); }
-      await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await page.click('[data-view=queue]'); await page.screenshot({ path: join(OUT, 'shots', 'ai-dark.png') });
+      await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await page.click('[data-view=docs]'); await page.screenshot({ path: join(OUT, 'shots', 'ai-dark.png') });
     }
     t('talks to the model only', w.ext.every((u) => u.startsWith('https://api.anthropic.com/v1/')), w.ext.join());
     const errs = w.errs.filter((e) => !/status of (401|529)|40[01]|529|Failed to load resource/.test(e)); t('no JS errors', errs.length === 0, errs.join(' | '));
     t('other addresses blocked by the page', await page.evaluate(() => fetch('https://example.com/').then(() => 'open', () => 'blocked')) === 'blocked');
     await br.close();
   }
+  if (BROWSERS.includes('chromium') && !process.env.BASE) await folder();
+}
+
+// saving straight into a folder; the picker is replaced by a folder of the origin-private file system
+async function folder() {
+  const srv = await serve(), br = await chromium.launch(), ctx = await br.newContext({ locale: 'uk-UA' }); ctx.setDefaultTimeout(10000);
+  const page = await ctx.newPage(), t = (n, c, d) => ok('chromium: ai — ' + n, c, d);
+  await page.addInitScript(() => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('ai', { create: true }); });
+  await page.goto(srv.url + 'ai.html'); await page.waitForSelector('body[data-ready]');
+  const one = async () => {
+    await page.setInputFiles('#files', join(IN, 'scan.tif')); await page.waitForSelector('[data-st=new]'); await page.click('[data-st=new]'); await page.waitForSelector('[data-doc]'); await page.click('[data-doc]'); await page.click('[data-act=manual]');
+    for (const [k, v] of Object.entries({ type: 'Акт', number: '9', date: '2026-01-05', party: 'ТОВ «Приклад»' })) await page.fill(`[data-f=${k}]`, v);
+    await page.keyboard.press('Control+Enter'); await page.click('[data-act=saveDir]'); await page.waitForFunction(() => /Збережено 1/.test(document.getElementById('note').textContent));
+  };
+  await one(); await one();
+  const files = await page.evaluate(async () => { const out = []; const walk = async (d, p) => { for await (const [n, h] of d.entries()) h.kind === 'file' ? out.push([p + n, (await h.getFile()).size]) : await walk(h, p + n + '/'); }; await walk(await (await navigator.storage.getDirectory()).getDirectoryHandle('ai'), ''); return out.sort(); });
+  const size = readFileSync(join(IN, 'scan.tif')).length, by = Object.fromEntries(files);
+  t('saved into folders, an existing file is never overwritten', by['Приклад/2026/Приклад_Акт_9_2026-01-05.tif'] === size && by['Приклад/2026/Приклад_Акт_9_2026-01-05_2.tif'] === size && files.length === 4, JSON.stringify(files));
+  const p2 = await ctx.newPage(); await p2.goto(srv.url + 'ai.html'); await p2.waitForFunction(() => /в іншій вкладці/.test(document.getElementById('note')?.textContent || ''));
+  t('a second tab warns', true);
+  await br.close(); srv.close();
 }
