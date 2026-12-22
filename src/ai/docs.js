@@ -70,7 +70,7 @@ function check(d,L=links()){
   for(const f of L.fl){
     const x=v[f.id]||'';
     if(!x){if(f.req)add(f.id,'не знайдено','not found');continue;}
-    if(d.ai&&d.ai[f.id]&&!d.ai[f.id].sure&&!d.edited.has(f.id))add(f.id,'модель не певна, звірте зі сканом','the model is not sure, compare with the scan');
+    if(d.ai&&d.ai[f.id]&&!d.ai[f.id].sure&&!d.edited.has(f.id))d.model==='local'?add(f.id,'прочитано непевно, звірте зі сканом','not certain, compare with the scan'):add(f.id,'модель не певна, звірте зі сканом','the model is not sure, compare with the scan');
     if(f.id==='date'){
       if(!isDate(x))add('date','потрібна справжня дата: рік-місяць-день','needs a real date: year-month-day',true);
       else if(x>today())add('date','дата в майбутньому','date is in the future');

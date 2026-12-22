@@ -8,6 +8,7 @@ async function askDel(list){
 const ACT={
   add:()=>$('files').click(),addDir:()=>$('folder').click(),run:()=>{const p=picked();return run(p.length?p:docs.slice());},stop:()=>stopRun&&stopRun(),
   saveZip,saveDir,xlsx:()=>exportData('xlsx'),csv:()=>exportData('csv'),json:()=>exportData('json'),bas:exportBas,
+  goLocal:()=>{set.model='local';saveSet();note={t:T('Документи читатиме сам браузер. Змінити можна в «Підключенні й даних».','The browser itself will read the documents. You can change this in “Connection and data”.')};draw();},
   goReview:()=>{const L=links(),d=docs.find(x=>stOf(x,L)==='review');flt={...FLT0,st:'review'};if(d){order=shownDocs().map(x=>x.id);curView='review';openDoc(d);}},
   list:()=>view('docs'),prev:()=>step(-1),nextDoc:()=>step(1),ok:confirmDoc,next,
   manual:()=>{Object.assign(cur,{v:{},ai:null,st:'read',err:'',edited:new Set(),ok:false});saveDoc(cur);drawTb();drawForm();const i=$('form').querySelector('input');if(i)i.focus();},
@@ -35,7 +36,7 @@ const ACT={
   cadd:()=>{const n=Math.max(0,...set.custom.map(c=>+c.id.slice(1)),...docs.flatMap(d=>Object.keys(d.v||{}).filter(k=>/^x\d+$/.test(k)).map(k=>+k.slice(1))))+1;set.custom.push({id:'x'+n,name:'',hint:''});saveSet();draw();const e=document.querySelectorAll('[data-cn]');e[e.length-1].focus();},
   nreset:()=>{set.name=NAME[lang];set.dir=DIR[lang];saveSet();draw();},
   kdel:()=>{key='';keep=false;saveKey();draw();$('kmsg').textContent=T('Ключ видалено з браузера.','The key is removed from this browser.');},
-  ktest:async b=>{b.disabled=true;$('kmsg').textContent=T('Перевіряю…','Checking…');let t;try{if(!keyOk(key))throw new Fail(T('ключ має зайві символи або неповний','the key is incomplete or has extra characters'));await call('models/'+set.model);t=T('Ключ працює, модель доступна.','The key works, the model is available.');}catch(e){t=T('Не вдалося: ','Failed: ')+e.message;}if($('kmsg'))$('kmsg').textContent=t;b.disabled=false;}
+  ktest:async b=>{b.disabled=true;$('kmsg').textContent=T('Перевіряю…','Checking…');let t;try{if(!keyOk(key))throw new Fail(T('ключ має зайві символи або неповний','the key is incomplete or has extra characters'));await call('models/'+(isLocal()?defs().model:set.model));t=T('Ключ працює, модель доступна.','The key works, the model is available.');}catch(e){t=T('Не вдалося: ','Failed: ')+e.message;}if($('kmsg'))$('kmsg').textContent=t;b.disabled=false;}
 };
 const fail=x=>{note={bad:true,t:T('Не вдалося: ','Failed: ')+x.message};drawNote();};
 document.addEventListener('click',async e=>{

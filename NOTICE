@@ -4,8 +4,8 @@ Copyright 2026 Oleksandr Semekha
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 It was developed with the help of AI (Claude, Anthropic).
 
-The built file index.html embeds the following third-party components.
-Their full licence texts are included at the end of index.html.
+The built files index.html and ai.html embed the following third-party components.
+Their full licence texts are included at the end of each file.
 
   PDF.js 3.11.174          Apache License 2.0          Copyright Mozilla Foundation
   pdf-lib 1.17.1           MIT License                 Copyright (c) 2019 Andrew Dillon
@@ -17,4 +17,7 @@ Their full licence texts are included at the end of index.html.
                            (includes pako — MIT/zlib)
   jsQR 1.4.0               Apache License 2.0          Copyright Cosmo Wolfe
   qrcode-generator 2.0.4   MIT License                 Copyright (c) 2009 Kazuhiko Arase
+  Tesseract (tesseract.js-core 7.0.0) and its Ukrainian data, ai.html only
+                           Apache License 2.0          Copyright Google Inc. and contributors
+                           (includes Leptonica — BSD 2-Clause, Copyright (C) 2001 Leptonica)
   IBM Plex Sans 5.3.1      SIL Open Font License 1.1   Copyright 2019 IBM Corp.

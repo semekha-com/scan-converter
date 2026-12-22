@@ -53,6 +53,8 @@ async function call(path,body,sig,onSent){
     throw new Fail(T('запит відхилено: ','request rejected: ')+(m||st),st===400&&/credit|billing|usage limit|spend/i.test(m));
   }
 }
+const pageIdx=n=>{const k=pagesOf(n);return set.lines||set.pages==='all'?Array.from({length:k},(_,i)=>i):k===1?[0]:[0,n-1];};
+async function pageCv(s,i,d,dpi){let {cv}=await renderItem({src:s,idx:i,rot:d.rot||0},dpi);if(set.deskew){const g=geom(cv,{deskew:true});if(g!==cv)cv.width=0;cv=g;}return cv;}
 /* сторінки, які підуть назовні: рівно ці зображення показуємо й користувачу */
 async function prepare(d){
   const rec=await getFile(d.id),how=[set.lines||set.pages==='all'?'all':set.pages,set.deskew,d.rot||0].join();
@@ -60,15 +62,15 @@ async function prepare(d){
   const s=await makeSrc(new File([rec.buf],d.name,{type:rec.type}));
   try{
     if(!s.n)throw new Error(T('у файлі немає сторінок','the file has no pages'));
-    d.n=s.n;const k=pagesOf(s.n),idx=set.lines||set.pages==='all'?Array.from({length:k},(_,i)=>i):k===1?[0]:[0,s.n-1],out=[];
+    d.n=s.n;const idx=pageIdx(s.n),out=[];
     for(const i of idx){
-      await tick();let {cv}=await renderItem({src:s,idx:i,rot:d.rot||0},DPI);
-      if(set.deskew){const g=geom(cv,{deskew:true});if(g!==cv)cv.width=0;cv=g;}
+      await tick();let cv=await pageCv(s,i,d,DPI);
       let z=Math.min(1,EDGE/Math.max(cv.width,cv.height));while(vtok(cv.width*z,cv.height*z)>VTOK)z*=.98;
       if(z<1){const [c,x]=canvas(Math.max(1,Math.floor(cv.width*z)),Math.max(1,Math.floor(cv.height*z)));x.imageSmoothingQuality='high';x.drawImage(cv,0,0,c.width,c.height);cv.width=0;cv=c;}
       out.push({page:i+1,w:cv.width,h:cv.height,buf:await (await toBlob(cv,.85)).arrayBuffer()});cv.width=0;
     }
-    rec.imgs=out;rec.how=how;await putFile(d.id,rec);return out;
+    /* документ могли видалити, поки готувалися сторінки: тоді нічого не записуємо */
+    if(docs.includes(d)){rec.imgs=out;rec.how=how;await putFile(d.id,rec);}return out;
   }finally{freeSrc(s);}
 }
 const imgPart=async(buf)=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:await b64(new Blob([buf]))},transformations:{oversized_image:'error'}});
@@ -91,6 +93,7 @@ async function paid(model,body,sig,guess,docsN){
   }
 }
 async function readDoc(d,sig,model,compare){
+  if(isLocal(model)){if(!compare)soon(d);keepRead(d,model,await readLocal(d,sig),compare);return;}
   const fl=fields(),guess=est1(d,model),withLines=set.lines;
   const imgs=await prepare(d);if(sig.aborted)throw new DOMException('','AbortError');
   if(!compare)soon(d,true);
@@ -108,9 +111,12 @@ async function readDoc(d,sig,model,compare){
     const okBox=im&&Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[2]>b[0]&&b[3]>b[1]&&b[0]<im.w&&b[1]<im.h;
     ai[f.id]={sure:sure[f.id],img:im?x.page-1:-1,box:okBox?[Math.max(0,b[0])/im.w,Math.max(0,b[1])/im.h,Math.min(im.w,b[2])/im.w,Math.min(im.h,b[3])/im.h]:null};
   }
+  const lines=withLines&&Array.isArray(j.lines)?j.lines.filter(l=>l&&typeof l==='object').slice(0,500).map(l=>Object.fromEntries(LN.map(k=>[k,l[k]==null?'':String(l[k]).trim()]))):null;
+  keepRead(d,model,{v,ai,sure,lines,usd:c},compare);
+}
+function keepRead(d,model,{v,ai,sure,lines,usd:c},compare){
   d.runs[model]={v:{...v},sure,usd:c,at:Date.now()};d.cost=(d.cost||0)+c;
   if(!compare){
-    const lines=withLines&&Array.isArray(j.lines)?j.lines.filter(l=>l&&typeof l==='object').slice(0,500).map(l=>Object.fromEntries(LN.map(k=>[k,l[k]==null?'':String(l[k]).trim()]))):null;
     Object.assign(d,{v,ai,lines,model,edited:new Set(),ok:false,out:0,st:'read',err:'',cat:''});
   }
   saveDoc(d);
@@ -118,9 +124,9 @@ async function readDoc(d,sig,model,compare){
 let prog=null;
 const overLimit=e=>spent()+inflight+e>set.limit;
 const limitMsg=()=>T('Зупинено: денний ліміт ','Stopped: daily limit ')+usd(set.limit)+T('. Змінити його можна у «Витратах».','. You can change it in “Spending”.');
-async function ready4ai(n,cost,what){
-  if(running)return false;
-  if(!key){view('connect');note={bad:true,t:T('Спершу додайте ключ.','Add a key first.')};drawNote();return false;}
+async function ready4ai(n,cost,what,model=set.model){
+  if(running)return false;if(isLocal(model))return true;
+  if(!key){view('connect');note={bad:true,t:T('Спершу додайте ключ або оберіть нижче читання без ШІ.','Add a key first, or choose reading without AI below.')};drawNote();return false;}
   if(!agreed&&!await consent(n,cost,what))return false;
   agreed=true;return !running;
 }
@@ -128,12 +134,12 @@ const toRead=d=>d.st==='new'||d.st==='err'&&!d.v&&!d.bad;
 /* compare — інша модель читає вже підтверджене, поля не змінюються; again — перечитати з заміною полів */
 async function run(list,model=set.model,compare=false,again=false){
   const todo=list.filter(d=>again?!d.bad&&d.st!=='work':compare?d.v&&!d.runs[model]:toRead(d));if(!todo.length)return;
-  if(!await ready4ai(todo.length,est(todo,model)))return;
+  if(!await ready4ai(todo.length,est(todo,model),'',model))return;
   note=null;running=true;const ac=new AbortController();stopRun=()=>ac.abort();prog={n:0,of:todo.length};draw();
   let halt=null,i=0,bad=0,last='';
   const worker=async()=>{
     while(i<todo.length&&!halt&&!ac.signal.aborted){
-      const e=est([todo[i]],model);if(overLimit(e)){halt=limitMsg();break;}
+      const e=est([todo[i]],model);if(!isLocal(model)&&overLimit(e)){halt=limitMsg();break;}
       const d=todo[i++];if(!docs.includes(d)){prog.n++;continue;}
       inflight+=e;if(!compare){d.st='work';d.err='';}soon(d,true);
       try{await readDoc(d,ac.signal,model,compare);}
@@ -148,7 +154,7 @@ async function run(list,model=set.model,compare=false,again=false){
     }
   };
   await Promise.all([worker(),worker(),worker()]);
-  running=false;stopRun=null;prog=null;inflight=0;
+  running=false;stopRun=null;prog=null;inflight=0;ocrFree();
   if(halt)note={bad:true,t:halt};
   else if(!ac.signal.aborted&&!compare){const L=links(),r=todo.filter(d=>stOf(d,L)==='review').length;
     note={t:T('Прочитано '+pl(todo.length-bad,'документ','документи','документів')+'.','Read '+enPl(todo.length-bad,'document')+'.')+(r?T(' Чекають вашої перевірки: ',' Waiting for your check: ')+r+'.':'')+(bad?T(' З помилкою: ',' With errors: ')+bad+' ('+last+').':''),bad:bad===todo.length,go:r&&curView==='docs'?'review':''};}

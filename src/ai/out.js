@@ -57,7 +57,7 @@ async function saveDir(){
   /* наявних файлів не перезаписуємо */
   const put=async(h,name,data)=>{const x=extOf(name),b=name.slice(0,name.length-x.length);let c=name;
     for(let i=2;;i++){let has=true;try{await h.getFileHandle(c);}catch(e){if(e.name==='NotFoundError')has=false;else if(e.name!=='TypeMismatchError')throw e;}if(!has)break;c=b+'_'+i+x;}
-    const w=await (await h.getFileHandle(c,{create:true})).createWritable();await w.write(data);await w.close();return c;};
+    const w=await (await h.getFileHandle(c,{create:true})).createWritable();await w.write(data);await w.close();const n=data.size??data.byteLength;if((await (await h.getFileHandle(c)).getFile()).size!==n)throw new Error(T('файл «'+c+'» записано не повністю','the file “'+c+'” was not written completely'));return c;};
   for(const x of p){let h=root;for(const s of x.dir.split('/').filter(Boolean))h=await h.getDirectoryHandle(s,{create:true});x.name=await put(h,x.name,(await getFile(x.d.id)).buf);}
   await put(root,regName(),await register(list,p));saved(list);
 }

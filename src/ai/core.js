@@ -4,10 +4,13 @@ const API='https://api.anthropic.com/v1/';
 const MODELS={
   'claude-opus-5-6':{name:'Claude Opus 5.6',i:4,o:20},
   'claude-sonnet-5-6':{name:'Claude Sonnet 5.6',i:2,o:10},
-  'claude-haiku-5-5':{name:'Claude Haiku 5.5',i:.1,o:.5}
+  'claude-haiku-5-5':{name:'Claude Haiku 5.5',i:.1,o:.5},
+  /* без ШІ: розпізнавання й правила в самому браузері */
+  local:{get name(){return T('Без ШІ, на цьому комп’ютері','Without AI, on this computer');},i:0,o:0,local:true}
 };
 const DPI=150,EDGE=2576,VTOK=4784; /* межі, у яких модель не зменшує зображення сама */
 const vtok=(w,h)=>Math.ceil(w/28)*Math.ceil(h/28);
+const isLocal=(m=set.model)=>!!MODELS[m].local;
 const costOf=(m,i,o)=>(i*MODELS[m].i+o*MODELS[m].o)/1e6;
 const usd=v=>'$'+(v>0&&v<.01?v.toFixed(4):v.toFixed(2));
 
