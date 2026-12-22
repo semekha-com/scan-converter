@@ -6,7 +6,7 @@ const VIEWS={
   spend:[()=>T('Витрати','Spending'),()=>T('Орієнтовно, за цінами Anthropic. Точна сума — у вашому рахунку в них.','Approximate, at Anthropic’s prices. The exact amount is on your account with them.')],
   fields:[()=>T('Поля','Fields'),()=>T('Що саме читати з документів.','What to read from the documents.')],
   names:[()=>T('Назви й папки','Names and folders'),()=>T('Як називати файли та куди їх складати.','How to name the files and where to put them.')],
-  bas:[()=>T('1С / BAS','1C / BAS'),()=>T('Файл, з якого обробка створює документи у BAS Бухгалтерії 2.1.','A file from which the processing creates documents in BAS Accounting 2.1.')],
+  bas:[()=>T('1С / BAS','1C / BAS'),()=>T('Файл, з якого обробка створює документи в BAS Бухгалтерії 2.1 або BAS КУП 2.5.','A file from which the processing creates documents in BAS Accounting 2.1 or BAS KUP 2.5.')],
   connect:[()=>T('Підключення й дані','Connection and data'),()=>T('Ваш ключ до моделі. Ми його не бачимо: програма не має сервера.','Your key to the model. We never see it: the app has no server.')]
 };
 const FLT0={st:'act',q:'',type:'',from:'',to:'',by:'at',dir:1,page:0},PER=100;

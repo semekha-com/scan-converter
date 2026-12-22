@@ -2,7 +2,7 @@
 
 [English summary](#english-summary)
 
-Створює документи в **BAS Бухгалтерії 2.1** із файлу, який зберігає кабінет ШІ. Документи записуються **без проведення**: перевіряє й проводить бухгалтер. Наявні документи та довідники обробка не змінює.
+Створює документи в **BAS Бухгалтерії 2.1** або **BAS КУП 2.5** із файлу, який зберігає кабінет ШІ. Документи записуються **без проведення**: перевіряє й проводить бухгалтер. Наявні документи та довідники обробка не змінює.
 
 > **Стан.** Код перевірено аналізатором синтаксису й тестами на підставній базі (`tests/bas`). У справжній BAS обробку ще не збирали й не запускали. Перший запуск робіть на **копії бази**.
 
@@ -12,7 +12,7 @@
 
 ## Зібрати .epf
 
-Готового `.epf` у репозиторії немає: його збирає конфігуратор платформи (8.3.12 або новіша) з файлів цієї теки.
+Готового `.epf` у репозиторії немає: його збирає конфігуратор платформи (8.3.12 або новіша, для КУП 8.3.14 або новіша) з файлів цієї теки.
 
 ```
 1cv8 DESIGNER /F "<шлях до копії бази>" /LoadExternalDataProcessorOrReportFromFiles "bas\ScanConverterBAS.xml" "ScanConverterBAS.epf"
@@ -42,12 +42,22 @@
 | Валюта | гривня, якщо не вказано іншу; для іншої курс вказує бухгалтер |
 | Повтори | за міткою `[SC …]` на початку коментаря; для вхідних документів також за контрагентом, номером і датою |
 
-| Вид у файлі | Документ |
-|---|---|
-| `receipt` | ПоступлениеТоваровУслуг |
-| `supplier_invoice` | СчетНаОплатуПоставщика |
-| `sale` | РеализацияТоваровУслуг |
-| `customer_invoice` | СчетНаОплатуПокупателю |
+| Вид у файлі | BAS Бухгалтерія 2.1 | BAS КУП 2.5 |
+|---|---|---|
+| `receipt`, `goods` | ПоступлениеТоваровУслуг | ПриобретениеТоваровУслуг |
+| `receipt`, `services` | ПоступлениеТоваровУслуг | ПриобретениеУслугПрочихАктивов |
+| `sale`, `goods` | РеализацияТоваровУслуг | РеализацияТоваровУслуг |
+| `sale`, `services` | РеализацияТоваровУслуг | АктВыполненныхРабот |
+| `supplier_invoice` | СчетНаОплатуПоставщика | немає |
+| `customer_invoice` | СчетНаОплатуПокупателю | не створюється: потребує документа-підстави |
+
+### Відмінності в КУП
+
+- Конфігурацію обробка визначає сама.
+- Контрагентів не створює: у КУП контрагент належить партнерові, його заводять вручну.
+- Номенклатуру спершу шукає в довіднику «Номенклатура постачальників» за назвою зі скану, потім за точною назвою. Незнайдені назви записує в коментар документа.
+- Склад, підрозділ, угоду, порядок розрахунків, статтю витрат і податкове призначення бере з останнього проведеного документа цього контрагента; менеджера й решту типових значень підставляє сама конфігурація.
+- Упаковки не підбирає: якщо одиниця на скані інша, просить перевірити.
 
 Не підтримуються: податкові накладні, ТТН, повернення, каса й банк, інші конфігурації та звичайні (некеровані) форми.
 
@@ -84,8 +94,8 @@ JSON у кодуванні UTF-8. Числа записані числами, д
 
 ## Перевірки
 
-`tests/bas/run.sh` запускає модуль обробки в OneScript (Docker) на підставній базі. Форму обробки ці тести не перевіряють.
+`tests/bas/run.sh` запускає модуль обробки в OneScript (Docker) на підставній базі, окремо з полями Бухгалтерії 2.1 та КУП 2.5. Зразок файлу обміну з вигаданими даними: `tests/bas/sample.json`. Форму обробки ці тести не перевіряють.
 
 ## English summary
 
-An external data processor for BAS Accounting 2.1 (Ukraine) that creates **unposted** documents from the JSON file saved by the AI cabinet. Build the `.epf` with the platform's Designer using the command above. Counterparties are matched by tax code, then by exact name; items, ledger accounts and warehouse come from earlier documents of the same counterparty; anything uncertain is left empty and listed for the accountant. The code passes a syntax analyser and tests on a stand-in database, but has **not been built or run in a real BAS yet**: try it on a copy of the database first.
+An external data processor for BAS Accounting 2.1 and BAS KUP 2.5 (Ukraine) that creates **unposted** documents from the JSON file saved by the AI cabinet. Build the `.epf` with the platform's Designer using the command above. Counterparties are matched by tax code, then by exact name; items, ledger accounts and warehouse come from earlier documents of the same counterparty; anything uncertain is left empty and listed for the accountant. The code passes a syntax analyser and tests on a stand-in database, but has **not been built or run in a real BAS yet**: try it on a copy of the database first.

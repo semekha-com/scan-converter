@@ -55,7 +55,7 @@ The interface is in English and Ukrainian — switch it in the sidebar or in *Se
 - **Counterparties:** the list fills itself from confirmed documents; one name per tax code, a default category, an “always check” rule.
 - **Accuracy:** your corrections against the model's answers, by field; the same documents can be read by another model to compare quality and price.
 - **Export:** ZIP or straight into folders, register in Excel, CSV or JSON.
-- **1C / BAS:** a file for the [ScanConverterBAS](bas/README.md) processing, which creates unposted documents in BAS Accounting 2.1. The processing has not been run in a real BAS yet.
+- **1C / BAS:** a file for the [ScanConverterBAS](bas/README.md) processing, which creates unposted documents in BAS Accounting 2.1 or BAS KUP 2.5. The processing has not been run in a real BAS yet.
 - **Checks without AI:** check digits of Ukrainian company and personal tax codes, net + VAT = total, quantity × price, sum of rows, real dates, duplicates.
 - **Your own key.** You connect your own Anthropic API key and pay Anthropic directly. The key stays in the browser tab, or in the browser's storage if you ask for that; there is no server of ours. An estimate is shown before reading and a daily limit applies in this browser.
 - **What is sent:** reduced images of the first and last page (of all pages if you read table rows), page thumbnails if you ask the model to split a pack, the list of fields and, if you fill it in, your company name. File names are not sent. The page asks for consent first and may contact `api.anthropic.com` only.
@@ -124,7 +124,7 @@ src/ai.html, src/ai/      AI cabinet source
 build.mjs                 build script (embeds libraries, font and their licences)
 index.html                built app — served by GitHub Pages, also the offline download
 ai.html                   built AI cabinet
-bas/                      processing for BAS Accounting (source files)
+bas/                      processing for BAS (source files)
 tests/e2e/                end-to-end tests (Playwright)
 tests/bas/                tests of the BAS module (OneScript in Docker)
 ```
