@@ -1,9 +1,9 @@
 /* ================= події ================= */
 const byId=id=>docs.find(d=>d.id===id);
 let lastSel='';
-async function askDel(list){
+async function askDel(list,all){
   const n=list.length,un=list.filter(d=>!d.out).length;
-  return box('<h2 id="askT">'+T('Видалити '+pl(n,'документ','документи','документів')+'?','Delete '+enPl(n,'document')+'?')+'</h2><p>'+T('Зникнуть із кабінету разом із реквізитами. Файли на вашому диску лишаться.','They leave the cabinet along with their details. Files on your disk stay.')+(un?' '+T('Ще не збережено: ','Not saved yet: ')+un+'.':'')+'</p>',T('Видалити','Delete'),T('Скасувати','Cancel'),true);
+  return box('<h2 id="askT">'+T('Видалити '+pl(n,'документ','документи','документів')+'?','Delete '+enPl(n,'document')+'?')+'</h2><p>'+T('Зникнуть із кабінету разом із реквізитами. Файли на вашому диску лишаться.','They leave the cabinet along with their details. Files on your disk stay.')+(un?' '+T('Ще не збережено: ','Not saved yet: ')+un+'.':'')+(all&&log.length?' '+T('Журнал збережень теж очиститься.','The journal of saves is cleared too.'):'')+'</p>',T('Видалити','Delete'),T('Скасувати','Cancel'),true);
 }
 const ACT={
   add:()=>$('files').click(),addDir:()=>$('folder').click(),run:()=>{const p=picked();return run(p.length?p:docs.slice());},stop:()=>stopRun&&stopRun(),
@@ -27,13 +27,14 @@ const ACT={
   catSel:async()=>{const p=picked().filter(d=>d.v);if(!await box('<h2 id="askT">'+T('Категорія для ','Category for ')+T(pl(p.length,'документа','документів','документів'),enPl(p.length,'document'))+'</h2><label class="fl">'+T('Порожньо — як у контрагента','Empty means as in the counterparty')+'<input type="text" id="bc" list="bcs" maxlength="100"></label><datalist id="bcs">'+cats().map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist>',T('Застосувати','Apply')))return;
     const c=$('bc').value.trim();p.forEach(d=>{d.cat=c;saveDoc(d);});draw();},
   delSel:async()=>{const p=picked();if(await askDel(p)){await dropDocs(p);draw();}},
-  wipe:async()=>{if(await askDel(docs)){await dropDocs(docs.slice());draw();}},
+  wipe:async()=>{if(await askDel(docs,true)){await dropDocs(docs.slice());await clearLog();draw();}},
   fclr:()=>{flt={...flt,q:'',type:'',from:'',to:'',page:0};$('work').innerHTML='';drawDocs();$('fq').focus();},
   pgPrev:()=>{flt.page--;drawDocs();},pgNext:()=>{flt.page++;drawDocs();},
   padd:()=>{const p={id:uid(),name:T('Новий контрагент','New counterparty'),code:'',cat:'',check:false,alias:[]};parties.push(p);saveParty(p);pq='';drawTb();drawParties();const e=document.querySelector('[data-p="'+p.id+'"]');if(e){e.focus();e.select();}},
   iadd:()=>{const x={id:uid(),name:T('Новий товар','New item'),code:'',unit:''};items.push(x);itemsChanged();putAll('items',[x]);iq='';$('iq').value='';drawTb();drawItems();const e=document.querySelector('[data-i="'+x.id+'"]');if(e){e.focus();e.select();}},
   iimp:()=>$('ifile').click(),
   iclr:async()=>{if(!await box('<h2 id="askT">'+T('Очистити номенклатуру?','Clear all items?')+'</h2><p>'+T('Зникнуть товари: '+items.length+' і запам’ятані назви постачальників: '+ties.size+'. Документи лишаться.','Items: '+items.length+' and remembered suppliers’ names: '+ties.size+' will be removed. Documents stay.')+'</p>',T('Очистити','Clear'),T('Скасувати','Cancel'),true))return;const t=[...ties.keys()];ties.clear();delAll('ties',t);dropItems(items);iq='';draw();},
+  logx:logFile,logclr:async()=>{if(await box('<h2 id="askT">'+T('Очистити журнал?','Clear the journal?')+'</h2><p>'+T('Скасувати минулі збереження буде неможливо. Файли й документи лишаться.','Past saves can no longer be undone. Files and documents stay.')+'</p>',T('Очистити','Clear'),T('Скасувати','Cancel'),true)){await clearLog();draw();}},
   compare:()=>{const m=cmpM;return run(docs.filter(d=>d.ok&&d.v&&!d.runs[m]).slice(0,200),m,true);},
   setup,setupIn:()=>$('cfg').click(),
   cadd:()=>{const n=Math.max(0,...set.custom.map(c=>+c.id.slice(1)),...docs.flatMap(d=>Object.keys(d.v||{}).filter(k=>/^x\d+$/.test(k)).map(k=>+k.slice(1))))+1;set.custom.push({id:'x'+n,name:'',hint:''});saveSet();draw();const e=document.querySelectorAll('[data-cn]');e[e.length-1].focus();},
@@ -44,7 +45,7 @@ const ACT={
 const fail=x=>{note={bad:true,t:T('Не вдалося: ','Failed: ')+x.message};drawNote();};
 document.addEventListener('click',async e=>{
   for(const m of document.querySelectorAll('details.menu[open]'))if(!m.contains(e.target)||e.target.closest('[data-act]'))m.open=false;
-  const b=e.target.closest('[data-act],[data-view],[data-doc],[data-pg],[data-cd],[data-lang],[data-st],[data-sort],[data-sel],[data-cut],[data-skip],[data-ldel],[data-pdel],[data-idel],[data-tdel],[data-ly],[data-pf],[data-row]');if(!b||b.disabled)return;const s=b.dataset;
+  const b=e.target.closest('[data-act],[data-view],[data-doc],[data-pg],[data-cd],[data-lang],[data-st],[data-sort],[data-sel],[data-cut],[data-skip],[data-ldel],[data-pdel],[data-idel],[data-tdel],[data-lo],[data-lu],[data-ly],[data-pf],[data-row]');if(!b||b.disabled)return;const s=b.dataset;
   if(s.view){view(s.view);const n=$('nav').querySelector('[aria-current]');if(n)n.focus();}
   else if(s.lang)setLang(s.lang);
   else if(s.sel){
@@ -58,6 +59,8 @@ document.addEventListener('click',async e=>{
   else if(s.pg){shown=+s.pg;active='';drawScan();}
   else if(s.cut||s.skip){if(pack.busy||running)return;const x=pack.pages[+(s.cut||s.skip)];if(s.cut)x.cut=!x.cut;else x.skip=!x.skip;drawTb();drawPack();}
   else if(s.ldel){cur.lines.splice(+s.ldel,1);touched(cur);drawLines();}
+  else if(s.lo){if(!logOpen.delete(s.lo))logOpen.add(s.lo);draw();const x=document.querySelector('[data-lo="'+s.lo+'"]');if(x)x.focus();}
+  else if(s.lu){const r=log.find(x=>x.id===s.lu);if(r)try{await undo(r);}catch(x){draw();fail(x);}}
   else if(s.ly)pickItem(+s.ly,s.id);
   else if(s.idel){const x=items.find(y=>y.id===s.idel);if(x&&await box('<h2 id="askT">'+T('Прибрати товар?','Remove the item?')+'</h2><p>'+esc(x.name)+'. '+T('Назви постачальників для нього теж забудуться.','Its suppliers’ names are forgotten too.')+'</p>',T('Прибрати','Remove'),T('Скасувати','Cancel'),true)){dropItems([x]);drawTb();drawItems();}}
   else if(s.tdel){ties.delete(s.tdel);delAll('ties',[s.tdel]);drawItems();$('iq').focus();}

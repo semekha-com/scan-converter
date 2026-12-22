@@ -277,7 +277,7 @@ export async function run() {
     await page.setViewportSize({ width: 380, height: 780 });
     for (const lang of ['uk', 'en']) {
       await page.click(`[data-lang=${lang}]`);
-      for (const v of ['fields', 'names', 'bas', 'spend', 'connect', 'parties', 'quality', 'docs']) {
+      for (const v of ['fields', 'names', 'bas', 'spend', 'connect', 'parties', 'log', 'quality', 'docs']) {
         await page.click(`[data-view=${v}]`);
         if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) wide.push(lang + ' ' + v);
         if (lang === 'en' && v !== 'docs' && v !== 'parties') { if (v === 'bas') await page.evaluate(() => document.querySelectorAll('#main tbody td:first-child').forEach((e) => { e.textContent = ''; })); // the user's own type names
