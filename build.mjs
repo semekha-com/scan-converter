@@ -16,6 +16,8 @@ const LIBS = {
   pdfw: M + 'pdfjs-dist/build/pdf.worker.min.js',
   pdflib: M + 'pdf-lib/dist/pdf-lib.min.js',
 };
+// only the converter reads and prints QR separator sheets
+const QR = { jsqr: M + 'jsqr/dist/jsQR.js', qrgen: M + 'qrcode-generator/dist/qrcode.js' };
 const FONT = M + '@fontsource/ibm-plex-sans/';
 const RANGES = {
   cyrillic: 'U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116',
@@ -36,7 +38,7 @@ for (const [name, src] of Object.entries(pages))
 
 // 1. libraries
 const emb = {};
-for (const [k, p] of Object.entries(LIBS)) emb[k] = gzipSync(read(p), { level: 9 }).toString('base64');
+for (const [k, p] of Object.entries({ ...LIBS, ...QR })) emb[k] = gzipSync(read(p), { level: 9 }).toString('base64');
 
 // 2. font
 let css = '';
@@ -49,6 +51,25 @@ for (const [sub, range] of Object.entries(RANGES))
 // 3. licenses of embedded third-party code
 let jszip = text(M + 'jszip/LICENSE.markdown');
 jszip = jszip.slice(0, jszip.indexOf('GPL version 3')).trim().replaceAll('-->', '- ->');
+// the package has no licence file; this is the standard MIT text its header refers to
+const mit = `Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+`;
 const line = '-'.repeat(80);
 const notice = `<!--
 ${'='.repeat(80)}
@@ -65,6 +86,8 @@ This file embeds copies of the following third-party components:
   • JSZip ${ver('jszip')}        — MIT (chosen from MIT or GPLv3) — © Stuart Knightley et al.
   • PDF.js ${ver('pdfjs-dist')}     — Apache 2.0 — © Mozilla Foundation
   • pdf-lib ${ver('pdf-lib')}       — MIT        — © 2019 Andrew Dillon
+  • jsQR ${ver('jsqr')}          — Apache 2.0 — © Cosmo Wolfe (index.html only)
+  • qrcode-generator ${ver('qrcode-generator')} — MIT     — © 2009 Kazuhiko Arase (index.html only)
   • IBM Plex Sans ${ver('@fontsource/ibm-plex-sans')}  — SIL Open Font License 1.1 — © 2019 IBM Corp.
     (pdf-lib and JSZip include pako — MIT/zlib; pdf-lib includes tslib — © Microsoft, 0BSD/Apache 2.0)
 
@@ -82,11 +105,16 @@ pdf-lib
 ${line}
 ${lic(M + 'pdf-lib/LICENSE.md')}
 ${line}
+qrcode-generator — Copyright (c) 2009 Kazuhiko Arase — MIT License
+The word 'QR Code' is a registered trademark of DENSO WAVE INCORPORATED.
+${line}
+${mit}
+${line}
 IBM Plex Sans — SIL Open Font License 1.1
 ${line}
 ${lic(FONT + 'LICENSE')}
 ${line}
-Apache License 2.0 (scan-converter, PDF.js)
+Apache License 2.0 (scan-converter, PDF.js, jsQR)
 ${line}
 ${lic(M + 'pdfjs-dist/LICENSE')}
 -->`;
@@ -97,7 +125,7 @@ const put = (s, slot, value) => {
 };
 for (const [name, src] of Object.entries(pages)) {
   let out = put(src, '<script type="application/json" id="libs">{}</script>',
-    '<script type="application/json" id="libs">' + JSON.stringify(emb) + '</script>');
+    '<script type="application/json" id="libs">' + JSON.stringify(emb, name === 'index.html' ? undefined : Object.keys(LIBS)) + '</script>');
   out = put(out, '<style id="fonts"></style>', '<style id="fonts">' + css + '</style>');
   out = put(out, '<!-- LICENSES -->', notice);
   writeFileSync(name, out);
