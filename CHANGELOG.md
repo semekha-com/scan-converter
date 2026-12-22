@@ -3,6 +3,12 @@
 ## Unreleased
 - AI cabinet, a separate trial page `ai.html`: reads document details with the user's own Anthropic key, checks them, names and sorts the files. Document list with filters and totals, work kept between visits, pack splitting, table rows, counterparties with rules, accuracy report with model comparison, export to Excel, CSV and JSON, exchange file for BAS Accounting 2.1 and BAS KUP 2.5 with a processing that creates unposted documents (`bas/`, not yet run in a real BAS). The converter itself still has no network access
 
+## 1.7 — 2026-12-22
+- PDF pages can be dragged into place with a mouse, or with a finger after a short hold; the arrow buttons stay
+- Undo and redo (buttons, `Ctrl+Z`, `Ctrl+Shift+Z`) for moving, rotating, deleting, sorting, adding files, pairing and the fixes below; clearing the list cannot be undone and still asks first
+- Two-sided scans from a one-sided scanner: all fronts, then all backs, in reverse or the same order, are put in pairs. Unequal halves are refused
+- Finds empty pages (dust, edge shadows and punch holes are ignored, a lone page number counts as content) and pages turned sideways or upside down (by the shapes of Ukrainian and English letters and digits). Pages are only marked; removing and turning them is up to the user
+
 ## 1.6 — 2026-12-22
 - Pages are processed in background threads (up to 4), so the page stays responsive on long jobs; processing goes on in a hidden tab. Where a browser does not allow threads (Safari with the file opened from disk) the page does the work itself, as before
 - Page check: after every run the number of pages made is compared with the number in the source files; a created PDF is opened again and its pages are counted; files written into folders are checked by size

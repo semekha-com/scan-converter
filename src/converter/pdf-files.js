@@ -5,11 +5,11 @@ async function addPdfFiles(files){
   if(!list.length){$('pmsg').textContent=T('Потрібні файли PDF, JPEG, PNG або TIFF.','PDF, JPEG, PNG or TIFF files are needed.');return;}
   if(!pItems.length)$('p-name').value=stem(list[0].name);
   clearPreview('pdf-files');
-  let shown=0;
+  let shown=0,first=true;
   for(const f of list){
     let s;try{$('pmsg').textContent=T('Читаю ','Reading ')+f.name+'…';s=await addSrc(f);}
     catch(e){$('pmsg').textContent=T('Не вдалося прочитати «'+f.name+'»: ','Could not read “'+f.name+'”: ')+(e.message||e);continue;}
-    pSrc.push(s);for(let i=0;i<s.n;i++)pItems.push({key:s.id+'_'+i,src:s,idx:i,rot:0,thumb:null});
+    pSrc.push(s);if(first&&pItems.length){pUndo.push(pSnap());pRedo=[];}first=false;for(let i=0;i<s.n;i++)pItems.push({key:s.id+'_'+i,src:s,idx:i,rot:0,thumb:null});
     if(Date.now()-shown>300){drawPages();shown=Date.now();}
   }
   $('pmsg').textContent='';drawPages();thumbs();estimateSoon();
@@ -24,29 +24,31 @@ async function thumbs(){
     it.busy=false;drawThumb(it);await tick();
   }
 }
-const thumbImg=it=>it.thumb?`<img src="${it.thumb}" alt="" style="transform:rotate(${it.rot*90}deg)">`:'';
+const thumbImg=it=>it.thumb?`<img draggable="false" src="${it.thumb}" alt="" style="transform:rotate(${it.rot*90}deg)">`:'';
 function drawThumb(it){const c=$('pages').children[pItems.indexOf(it)];if(c)c.querySelector('.th').insertAdjacentHTML('beforeend',thumbImg(it));}
 const KN={pdf:'PDF',tif:'TIFF',img:'IMG'};
 function drawPages(){
   const ae=document.activeElement,keep=ae&&$('pages').contains(ae)&&ae.dataset.a?{a:ae.dataset.a,i:ae.dataset.i}:null;
   const lastIdx=pItems.length-1;
-  $('pages').innerHTML=pItems.map((it,i)=>`<div class="pc"><div class="th"><i>${i+1}</i><em>${KN[it.src.kind]}</em>${thumbImg(it)}</div><p class="cap">${esc(it.src.name)}${it.src.n>1?T(' · с.',' · p.')+(it.idx+1):''}</p><div class="bt"><button type="button" data-a="l" data-i="${i}"${i===0?' disabled':''} title="${T('Раніше','Earlier')}" aria-label="${T('Перемістити раніше','Move earlier')}">←</button><button type="button" data-a="r" data-i="${i}"${i===lastIdx?' disabled':''} title="${T('Пізніше','Later')}" aria-label="${T('Перемістити пізніше','Move later')}">→</button><button type="button" data-a="o" data-i="${i}" title="${T('Повернути на 90°','Rotate 90°')}" aria-label="${T('Повернути на 90°','Rotate 90°')}">⟳</button><button type="button" data-a="x" data-i="${i}" title="${T('Видалити','Delete')}" aria-label="${T('Видалити сторінку','Delete page')}">✕</button></div></div>`).join('');
+  $('pages').innerHTML=pItems.map((it,i)=>`<div class="pc${isEmpty(it)||isTurned(it)?' q':''}"><div class="th" title="${T('Перетягніть, щоб змінити порядок','Drag to reorder')}"><i>${i+1}</i><em>${KN[it.src.kind]}</em>${thumbImg(it)}${pageMark(it)}</div><p class="cap">${esc(it.src.name)}${it.src.n>1?T(' · с.',' · p.')+(it.idx+1):''}</p><div class="bt"><button type="button" data-a="l" data-i="${i}"${i===0?' disabled':''} title="${T('Раніше','Earlier')}" aria-label="${T('Перемістити раніше','Move earlier')}">←</button><button type="button" data-a="r" data-i="${i}"${i===lastIdx?' disabled':''} title="${T('Пізніше','Later')}" aria-label="${T('Перемістити пізніше','Move later')}">→</button><button type="button" data-a="o" data-i="${i}" title="${T('Повернути на 90°','Rotate 90°')}" aria-label="${T('Повернути на 90°','Rotate 90°')}">⟳</button><button type="button" data-a="x" data-i="${i}" title="${T('Видалити','Delete')}" aria-label="${T('Видалити сторінку','Delete page')}">✕</button></div></div>`).join('');
   if(keep){const el=$('pages').querySelector(`button[data-i="${keep.i}"][data-a="${keep.a}"]:not(:disabled)`);if(el)el.focus();}
-  const n=pItems.length;
-  $('pinfo').textContent=n?T('Сторінок: '+n+' з '+pl(pSrc.length,'файлу','файлів','файлів')+'. Порядок, поворот і видалення — кнопками під сторінками.','Pages: '+n+' from '+enPl(pSrc.length,'file')+'. Reorder, rotate and delete with the buttons under each page.'):'';
+  const n=pItems.length,srcN=new Set(pItems.map(i=>i.src)).size;
+  $('pinfo').textContent=n?T('Сторінок: '+n+' з '+pl(srcN,'файлу','файлів','файлів')+'. Порядок змінюється перетягуванням або кнопками під сторінками.','Pages: '+n+' from '+enPl(srcN,'file')+'. Reorder by dragging or with the buttons under each page.'):'';
   $('pdrop').classList.toggle('small',!!n);
   ['psort','pclr','pmake'].forEach(k=>$(k).disabled=!n||pBusy);
   $('p-add').classList.toggle('pri',!n);$('pmake').classList.toggle('pri',!!n);
   if(!n){$('est').textContent='—';$('estSub').textContent=T('Додайте файли','Add files');$('estNote').textContent='';}
+  pagesUI();
 }
 $('pages').addEventListener('click',e=>{
   const b=e.target.closest('button[data-a]');if(!b||pBusy)return;const i=+b.dataset.i,a=b.dataset.a;
-  let ni=i,na=a;
+  let ni=i,na=a;const was=pSnap();
   if(a==='l'&&i>0){[pItems[i-1],pItems[i]]=[pItems[i],pItems[i-1]];ni=i-1;if(ni===0)na='r';}
   else if(a==='r'&&i<pItems.length-1){[pItems[i+1],pItems[i]]=[pItems[i],pItems[i+1]];ni=i+1;if(ni===pItems.length-1)na='l';}
   else if(a==='o')pItems[i].rot=(pItems[i].rot+1)%4;
   else if(a==='x'){pItems.splice(i,1);ni=Math.min(i,pItems.length-1);}
   else return;
+  pUndo.push(was);if(pUndo.length>200)pUndo.shift();pRedo=[];
   drawPages();
   if(pItems.length){
     const target=$('pages').querySelector(`button[data-i="${ni}"][data-a="${na}"]:not(:disabled)`)||$('pages').querySelector(`button[data-i="${ni}"]:not(:disabled)`);
@@ -54,8 +56,8 @@ $('pages').addEventListener('click',e=>{
   }else $('pdrop').focus();
   estimateSoon();
 });
-$('psort').onclick=()=>{if(pBusy)return;pItems.sort((a,b)=>coll.compare(a.src.name,b.src.name)||a.idx-b.idx);drawPages();estimateSoon();};
-function clearPdf(){clearTimeout(estT);estTok++;estPending=false;pSrc.forEach(dropSrc);pSrc=[];pItems=[];$('pmsg').textContent='';$('pprog').hidden=true;$('pprog').firstElementChild.style.width='0%';$('pprog').setAttribute('aria-valuenow','0');clearPreview('pdf-files');drawPages();}
+$('psort').onclick=()=>{if(pBusy)return;pChange(()=>pItems.sort((a,b)=>coll.compare(a.src.name,b.src.name)||a.idx-b.idx));drawPages();estimateSoon();};
+function clearPdf(){clearTimeout(estT);estTok++;estPending=false;pSrc.forEach(dropSrc);pSrc=[];pItems=[];pUndo=[];pRedo=[];$('pmsg').textContent='';$('pprog').hidden=true;$('pprog').firstElementChild.style.width='0%';$('pprog').setAttribute('aria-valuenow','0');clearPreview('pdf-files');drawPages();}
 $('pclr').onclick=()=>{if(!pBusy&&pItems.length)armConfirm($('pclr'),'Очистити','Clear','Точно очистити?','Confirm clear?',clearPdf);};
 $('p-add').onclick=()=>$('pfile').click();
 
@@ -103,8 +105,7 @@ document.querySelectorAll('[data-mb]').forEach(b=>b.onclick=()=>{$('p-mb').value
 
 /* створення */
 $('pmake').onclick=async()=>{
-  if(pBusy||!pItems.length)return;pBusy=true;pStop=false;clearTimeout(estT);estTok++;$('pmake').disabled=true;$('pstop').hidden=false;
-  document.querySelectorAll('#nav button,#tb-pdf button:not(#pstop)').forEach(b=>b.disabled=true);
+  if(pBusy||!pItems.length)return;pLock(true);pStop=false;clearTimeout(estT);estTok++;
   const pr=f=>{const p=Math.round(f*100);$('pprog').hidden=p<=0;$('pprog').firstElementChild.style.width=p+'%';$('pprog').setAttribute('aria-valuenow',String(p));},pmsg=t=>$('pmsg').textContent=t,stop=()=>pStop;
   const base=safeName($('p-name').value)||T('документ','document'),sp=$('p-split').value,n=pItems.length,e=E();
   try{
@@ -142,7 +143,7 @@ $('pmake').onclick=async()=>{
     const nf=[...new Set(pItems.map(i=>i.src.name))].length;
     if(ok)hist('Зібрано PDF',desc+T(' з '+pl(nf,'файлу','файлів','файлів'),' from '+enPl(nf,'file'))+(pm()==='keep'?'':enhText()));
   }catch(err){pmsg(err.message==='зупинено'?T('Зупинено.','Stopped.'):T('Помилка: ','Error: ')+(err.message||err));}
-  pBusy=false;$('pstop').hidden=true;document.querySelectorAll('#nav button,#tb-pdf button').forEach(b=>b.disabled=false);drawPages();
+  pLock(false);
   if(estPending&&pItems.length)estimateSoon();
 };
 $('pstop').onclick=()=>{pStop=true;};

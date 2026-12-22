@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   Semekha Scan Converter — зображення та PDF в обидва боки
-  Версія 1.6 · реліз 22.12.2026
+  Версія 1.7 · реліз 22.12.2026
 
   Copyright 2026 Oleksandr Semekha
   Розроблено за допомогою штучного інтелекту (Claude, Anthropic).
@@ -405,6 +405,11 @@ td.n{text-align:right;white-space:nowrap}
 .pc .th img{max-width:90%;max-height:90%;transition:transform .2s;box-shadow:0 0 0 1px #0002}
 .pc .th i{position:absolute;left:6px;top:6px;z-index:2;pointer-events:none;background:var(--acc);color:#fff;font-style:normal;font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;box-shadow:0 1px 2px #0004}
 .pc .th em{position:absolute;right:6px;top:6px;z-index:2;pointer-events:none;background:#111c;color:#fff;font-style:normal;font-size:10px;font-weight:600;border-radius:4px;padding:1px 5px;box-shadow:0 1px 2px #0004}
+.pc .th{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pc.drag{opacity:.4}.pc.to-l{box-shadow:-4px 0 0 0 var(--acc)}.pc.to-r{box-shadow:4px 0 0 0 var(--acc)}
+body.dragging,body.dragging .th{cursor:grabbing;user-select:none;-webkit-user-select:none}
+.pc.q{border-color:var(--acc)}.pc .mk{position:absolute;left:0;right:0;bottom:0;z-index:2;background:var(--acc);color:#fff;font-size:11px;font-weight:600;text-align:center;padding:2px}
+#ptools,#pfound{margin-bottom:10px;flex-wrap:wrap}.ptool{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:12px;margin-bottom:12px;max-width:560px}.ptool p{margin:0 0 8px}
 .pc .cap{font-size:11px;color:var(--mute);padding:5px 7px 0;overflow-wrap:anywhere;line-height:1.3;margin:0}
 .pc .bt{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:5px}
 .pc .bt button{min-height:32px;padding:0;font-size:15px;justify-content:center}
@@ -417,6 +422,19 @@ td.n{text-align:right;white-space:nowrap}
 </label>
 <div class="stat"><div class="prog" id="pprog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Перебіг обробки" hidden><i></i></div><p class="msg" id="pmsg" role="status" aria-live="polite"></p></div>
 <p class="hint" id="pinfo"></p>
+<div class="btns" id="ptools" hidden>
+<button type="button" id="pundo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Скасувати</button>
+<button type="button" id="predo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>Повернути зміну</button>
+<button type="button" id="pduplex" aria-expanded="false" aria-controls="duplex">Двосторонній скан</button>
+<button type="button" id="pcheck">Знайти порожні й перевернуті</button>
+</div>
+<div class="ptool" id="duplex" hidden>
+<p>Для сканера, що знімає один бік: спершу всі лицьові сторінки, потім усі зворотні. Програма складе їх парами.</p>
+<label class="fl">Зворотні скановано<select id="dupRev"><option value="rev">з останньої до першої (пачку перевернули)</option><option value="same">з першої до останньої</option></select></label>
+<p class="mute" id="dupInfo"></p>
+<div class="btns"><button type="button" id="dupGo">Скласти парами</button></div>
+</div>
+<div class="btns" id="pfound" hidden><button type="button" id="pdelb"></button><button type="button" id="pturn"></button></div>
 <div id="pages"></div>
 </div>
 
@@ -465,16 +483,18 @@ kbd{font:12px "IBM Plex Sans",system-ui;border:1px solid var(--line);border-bott
 <kbd>Ctrl/Cmd+O</kbd><span>Обрати папку або додати файли</span>
 <kbd>Ctrl/Cmd+Enter</kbd><span>Головна дія: знайти / конвертувати / створити PDF</span>
 <kbd>Esc</kbd><span>Зупинити обробку</span>
+<kbd>Ctrl/Cmd+Z, +Shift+Z</kbd><span>Скасувати / повернути зміну сторінок PDF</span>
 <kbd>Alt+1…6</kbd><span>Перейти до розділу меню</span></div></div>
 <div class="card wide"><div class="rel"><b>Semekha Scan Converter <span id="ver2"></span></b><span class="mute">реліз <span id="rel"></span></span><span class="mute">· зображення та PDF — в обидва боки</span></div>
 <div class="feat">
 <div><h3>Розбити на сторінки</h3><ul><li>TIFF і PDF → JPEG або PNG, кожна сторінка окремо</li><li>Формат «Авто»: ч/б сторінки в PNG (у 8 разів менше), фото в JPEG</li><li>Роздільність 150 / 200 / 300 dpi</li><li>Шаблон назв: {назва}, {N}, {дата}, {папка}</li></ul></div>
 <div><h3>Цілі папки</h3><ul><li>Обхід підпапок, список винятків</li><li>Без дублів: готове пропускається, неповне доробляється, змінене переробляється</li><li>Пари TIFF + PDF з однаковою назвою не дублюються</li><li>Автоповтор кожні 5–60 хв, поки програма відкрита</li><li>Звіт Excel із розмірами «було → стало»</li></ul></div>
-<div><h3>Зібрати PDF</h3><ul><li>PDF, JPEG, PNG, TIFF → один PDF; порядок, поворот, видалення сторінок</li><li>Без втрат, задана якість або «не більше X МБ» з прогнозом розміру</li><li>Ч/б сторінки — 1-бітні, у рази менші</li><li>Розділення: по N сторінок, кожна окремо, за файлами, частинами до X МБ</li><li>Ціла папка → PDF; чужі PDF не перезаписуються</li></ul></div>
+<div><h3>Зібрати PDF</h3><ul><li>PDF, JPEG, PNG, TIFF → один PDF; порядок, поворот, видалення сторінок</li><li>Двосторонній скан парами; пошук порожніх і перевернутих сторінок; скасування змін</li><li>Без втрат, задана якість або «не більше X МБ» з прогнозом розміру</li><li>Ч/б сторінки — 1-бітні, у рази менші</li><li>Розділення: по N сторінок, кожна окремо, за файлами, частинами до X МБ</li><li>Ціла папка → PDF; чужі PDF не перезаписуються</li></ul></div>
 <div><h3>Покращення зображення</h3><ul><li>Вирівнювання перекосу й обрізання фону</li><li>Автопокращення, яскравість, контраст, різкість</li><li>Відбілення фону, сірий і чорно-білий режим</li><li>Перегляд «Було / Стане»</li></ul></div>
 <div><h3>Сервіс</h3><ul><li>Історія роботи й експорт в Excel</li><li>Налаштування запам'ятовуються; файл налаштувань для колег</li><li>Працює без інтернету, файли нікуди не надсилаються</li><li>Українська та англійська мова інтерфейсу</li></ul></div>
 </div></div>
 <div class="card"><h2>Що нового</h2><ul class="log">
+<li><b>1.7</b> — сторінки PDF перетягуються мишею або пальцем; скасування кожної зміни; двосторонній скан складається парами; пошук порожніх і перевернутих сторінок.</li>
 <li><b>1.6</b> — обробка у фоні: сторінка не зависає навіть на сотнях аркушів і працює у прихованій вкладці; звірка сторінок після кожного запуску; одна пошкоджена сторінка не зупиняє решту файлу.</li>
 <li><b>1.5</b> — чіткіша темна тема й перемикач теми, зручніше на телефоні та з клавіатури, підтвердження перед очищенням, мережу заборонено в самій сторінці.</li>
 <li><b>1.4</b> — нова назва Semekha Scan Converter в обох мовах, метаданих PDF, звітах Excel і назвах файлів.</li>
@@ -709,6 +729,86 @@ async function png1(cv,dpi){
 }
 async function bwOut(r){const bits=await deflate(packBW(r.cv));const o={type:'bw',bytes:bits,w:r.cv.width,h:r.cv.height,pw:r.pw,ph:r.ph,rot:0,size:bits.length};r.cv.width=0;return o;}
 const ORI={1:0,3:2,6:1,8:3};
+/* ================= огляд сторінки: порожня? як повернутий текст? ================= */
+/* зв'язні темні плями: [{x,y,w,h,n,p}], p — точки (індекси) */
+function blobs(dark,W,H,min,max){
+  const seen=new Uint8Array(W*H),out=[],st=new Int32Array(W*H);
+  for(let i=0;i<dark.length;i++){
+    if(!dark[i]||seen[i])continue;
+    let sp=0,x0=W,x1=0,y0=H,y1=0;const p=[];st[sp++]=i;seen[i]=1;let n=0;
+    while(sp){
+      const k=st[--sp],x=k%W,y=(k-x)/W;n++;if(n<=max)p.push(k);
+      if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      for(let b=y>0?-1:0;b<=(y<H-1?1:0);b++)for(let a=x>0?-1:0;a<=(x<W-1?1:0);a++){const q=k+b*W+a;if(dark[q]&&!seen[q]){seen[q]=1;st[sp++]=q;}}
+    }
+    if(n>=min)out.push({x:x0,y:y0,w:x1-x0+1,h:y1-y0+1,n,p});
+  }
+  return out;
+}
+/* темніше за середнє навколо на lim */
+function darker(g,W,H,r,lim){
+  const W1=W+1,I=new Float64Array(W1*(H+1)),out=new Uint8Array(W*H);
+  for(let y=0;y<H;y++){let row=0;for(let x=0;x<W;x++){row+=g[y*W+x];I[(y+1)*W1+x+1]=I[y*W1+x+1]+row;}}
+  for(let y=0;y<H;y++){const a=Math.max(0,y-r),b=Math.min(H,y+r+1);for(let x=0;x<W;x++){const l=Math.max(0,x-r),q=Math.min(W,x+r+1);
+    if(g[y*W+x]<(I[b*W1+q]-I[a*W1+q]-I[b*W1+l]+I[a*W1+l])/((b-a)*(q-l))-lim)out[y*W+x]=1;}}
+  return out;
+}
+/* порожня: немає нічого, крім пилу, тіні краю і дірок від діркопробивача. Самотній номер сторінки — вже не порожня */
+function isBlank(cv){
+  const {g,w,h}=grayOf(cv,900),hs=new Uint32Array(256);for(const v of g)hs[v]++;
+  let c=0,med=0;while(med<255&&(c+=hs[med])<g.length/2)med++;
+  if(med<110)return false;
+  const ex=w*0.025,ey=h*0.025;let ink=0;
+  for(const b of blobs(darker(g,w,h,24,28),w,h,10,0)){
+    if(b.x<ex||b.y<ey||b.x+b.w>w-ex||b.y+b.h>h-ey)continue;
+    const side=Math.max(b.w,b.h),round=Math.min(b.w,b.h)/side>0.8&&b.n/(b.w*b.h)>0.6,cx=b.x+b.w/2,cy=b.y+b.h/2;
+    if(round&&side>=10&&side<=30&&Math.min(cx/w,1-cx/w,cy/h,1-cy/h)<0.1)continue;
+    ink+=b.n;if(ink>=30)return false;
+  }
+  return true;
+}
+/* ---- напрям тексту: форма кожної літери порівнюється з літерами звичайних шрифтів у чотирьох поворотах ---- */
+const GS=14,GN=GS*GS;
+/* пляма → сітка GS×GS, середнє 0, довжина 1 */
+function shape(b,W){
+  const v=new Float32Array(GN),cnt=new Float32Array(GN);
+  const on=new Uint8Array(b.w*b.h);for(const k of b.p){const x=k%W,y=(k-x)/W;on[(y-b.y)*b.w+x-b.x]=1;}
+  const M=GS*2;for(let y=0;y<M;y++)for(let x=0;x<M;x++)v[(y>>1)*GS+(x>>1)]+=on[Math.min(b.h-1,Math.floor((y+0.5)*b.h/M))*b.w+Math.min(b.w-1,Math.floor((x+0.5)*b.w/M))];
+  /* легке розмиття, щоб товщина штриха важила менше */
+  for(let y=0;y<GS;y++)for(let x=0;x<GS;x++){let s=0,n=0;for(let a=-1;a<=1;a++)for(let q=-1;q<=1;q++){const Y=y+a,X=x+q;if(Y<0||X<0||Y>=GS||X>=GS)continue;const f=a||q?1:3;s+=v[Y*GS+X]*f;n+=f;}cnt[y*GS+x]=s/n;}
+  let m=0;for(const z of cnt)m+=z;m/=GN;let l=0;for(let i=0;i<GN;i++){cnt[i]-=m;l+=cnt[i]*cnt[i];}
+  l=Math.sqrt(l);if(l<1e-6)return null;for(let i=0;i<GN;i++)cnt[i]/=l;return cnt;
+}
+/* поворот сітки на 90° за годинниковою */
+const turnShape=s=>{const o=new Float32Array(GN);for(let y=0;y<GS;y++)for(let x=0;x<GS;x++)o[x*GS+GS-1-y]=s[y*GS+x];return o;};
+let glyphs=null;
+function glyphSet(){
+  if(glyphs)return glyphs;glyphs=[];
+  const S=64,[c,x]=canvas(S*2,S*2);x.textBaseline='alphabetic';
+  for(const font of ['serif','sans-serif','bold sans-serif','monospace'])for(const ch of 'абвгґдеєжзийклмнопрстуфхцчшщьюяАБВГДЕЄЖЗКЛМРСТУФЦЧЩЬЮЯabcdefghijkmnpqrtuvwyABCDEFGJKLMPQRTUVWY1234567890'){
+    x.fillStyle='#fff';x.fillRect(0,0,S*2,S*2);x.fillStyle='#000';x.font=font.replace(/^(bold )?/,'$1'+S+'px ');x.fillText(ch,S/2,S*1.3);
+    const d=x.getImageData(0,0,S*2,S*2).data,dark=new Uint8Array(S*S*4);for(let i=0;i<dark.length;i++)dark[i]=d[i*4]<128?1:0;
+    const b=blobs(dark,S*2,S*2,20,S*S*4).sort((p,q)=>q.n-p.n)[0];if(!b)continue;
+    const s=shape(b,S*2);if(s)glyphs.push({s,r:Math.log(b.w/b.h)});
+  }
+  c.width=0;return glyphs;
+}
+/* на скільки чвертей повернути за годинниковою, щоб текст став рівно; null — не певен */
+function textTurn(cv){
+  const {g,w,h}=grayOf(cv,1800),L=[];
+  for(const b of blobs(darker(g,w,h,20,30),w,h,20,6000)){const a=Math.max(b.w,b.h),z=Math.min(b.w,b.h);if(a>=9&&a<=90&&z>=5&&a/z<3&&b.n/(b.w*b.h)<0.85&&b.n<=6000)L.push(b);}
+  if(L.length<25)return null;
+  const st=Math.max(1,L.length/350),G=glyphSet(),vote=[0,0,0,0];let used=0;
+  for(let i=0;i<L.length;i+=st){
+    const b=L[Math.floor(i)];let s=shape(b,w),r=Math.log(b.w/b.h);if(!s)continue;
+    const best=[0,0,0,0];
+    for(let t=0;t<4;t++){for(const q of G){if(Math.abs(q.r-r)>0.3)continue;let k=0;for(let j=0;j<GN;j++)k+=s[j]*q.s[j];if(k>best[t])best[t]=k;}s=turnShape(s);r=-r;}
+    const o=[0,1,2,3].sort((a,z)=>best[z]-best[a]);if(best[o[0]]<0.8)continue;
+    used++;vote[o[0]]+=Math.min(0.15,best[o[0]]-best[o[1]]);
+  }
+  const o=[0,1,2,3].sort((a,z)=>vote[z]-vote[a]);
+  return used>=20&&vote[o[0]]>0.4&&vote[o[0]]>vote[o[1]]*1.5?o[0]:null;
+}
 /* ================= рушій сторінок: той самий код у фоновому потоці й на сторінці ================= */
 const srcs=new Map();
 const srcOf=a=>srcs.get(a.id);
@@ -724,6 +824,11 @@ const OPS={
   async open(a){const s=await makeSrc(new File([a.buf],a.name));if(s.buf)s.file=null;srcs.set(a.id,s);return{n:s.n,bil:!!s.ifds&&s.ifds.every(isBilevel)};},
   free(a){const s=srcs.get(a.id);if(s){freeSrc(s);srcs.delete(a.id);}},
   async render(a){const r=await renderItem({src:srcOf(a),idx:a.idx,rot:0},a.dpi);return{pv:bitmapOf(r.cv)};},
+  /* порожня? скільки чвертей довернути? */
+  async inspect(a){
+    const cv=a.id?(await renderItem({src:srcOf(a),idx:a.idx,rot:0},200)).cv:canvasOf(a),blank=isBlank(cv),up=blank?null:textTurn(cv);
+    cv.width=cv.height=0;return{blank,up};
+  },
   /* сторінка → окремий файл */
   async split(a){
     let cv,bil=false,odpi=a.dpi;
@@ -766,7 +871,7 @@ self.onmessage=async e=>{
 <script>
 {
 const $=id=>document.getElementById(id);
-const VER='1.6',REL='22.12.2026';
+const VER='1.7',REL='22.12.2026';
 const direct=('showDirectoryPicker' in window)&&window.self===window.top;
 const inClaude=!!(window.claude&&window.claude.use);
 let dl=null;
@@ -817,7 +922,11 @@ const I18N={
 'Автоповтор':'Auto-repeat','Поки програма відкрита, сама шукає й обробляє нові файли в обраній папці':'While the app is open, it finds and processes new files in the chosen folder',
 'вимк.':'off','кожні 5 хв':'every 5 min','кожні 15 хв':'every 15 min','кожні 30 хв':'every 30 min','щогодини':'hourly',
 'Таблиця всіх знайдених файлів з розмірами — в Excel':'Table of all found files with sizes, in Excel','Звіт Excel':'Excel report',
-'Сортувати за назвою':'Sort by name','Створити PDF':'Create PDF','Зберегти всю історію в Excel':'Save the whole history to Excel','Експорт в Excel':'Export to Excel','Очистити історію':'Clear history',
+'Сортувати за назвою':'Sort by name',
+'Скасувати':'Undo','Повернути зміну':'Redo','Двосторонній скан':'Two-sided scan','Знайти порожні й перевернуті':'Find empty and turned pages',
+'Для сканера, що знімає один бік: спершу всі лицьові сторінки, потім усі зворотні. Програма складе їх парами.':'For a scanner that reads one side: first all the fronts, then all the backs. The app puts them in pairs.',
+'Зворотні скановано':'Backs were scanned','з останньої до першої (пачку перевернули)':'from the last to the first (the stack was flipped)','з першої до останньої':'from the first to the last','Скласти парами':'Put in pairs',
+'Створити PDF':'Create PDF','Зберегти всю історію в Excel':'Save the whole history to Excel','Експорт в Excel':'Export to Excel','Очистити історію':'Clear history',
 'Перетягніть TIFF або PDF':'Drop TIFF or PDF files here','або натисніть, щоб обрати':'or click to choose',
 'Папку не обрано':'No folder chosen','Натисніть тут або «Обрати папку» на панелі інструментів.':'Click here or “Choose folder” on the toolbar.','Файл':'File','Сторінок':'Pages','Стан':'Status',
 'Перетягніть PDF, JPEG, PNG або TIFF':'Drop PDF, JPEG, PNG or TIFF files here','або натисніть, щоб обрати. Нові сторінки стануть у кінець.':'or click to choose. New pages are added at the end.',
@@ -833,7 +942,7 @@ const I18N={
 'Вирівнювання перекосу й обрізання фону':'Deskew and background crop','Автопокращення, яскравість, контраст, різкість':'Auto enhance, brightness, contrast, sharpening','Відбілення фону, сірий і чорно-білий режим':'Background whitening, greyscale and black-and-white','Перегляд «Було / Стане»':'“Before / After” preview',
 'Історія роботи й експорт в Excel':'Work history and Excel export','Налаштування запам\'ятовуються; файл налаштувань для колег':'Settings are remembered; a settings file for colleagues','Працює без інтернету, файли нікуди не надсилаються':'Works offline, files are never sent anywhere','Українська та англійська мова інтерфейсу':'Ukrainian and English interface',
 'Гарячі клавіші':'Keyboard shortcuts','Обрати папку або додати файли':'Choose a folder or add files','Головна дія: знайти / конвертувати / створити PDF':'Main action: find / convert / create PDF','Зупинити обробку':'Stop processing','Перейти до розділу меню':'Go to a menu section',
-'Що нового':'What’s new','— обробка у фоні: сторінка не зависає навіть на сотнях аркушів і працює у прихованій вкладці; звірка сторінок після кожного запуску; одна пошкоджена сторінка не зупиняє решту файлу.':'— background processing: the page stays responsive even with hundreds of sheets and keeps working in a hidden tab; pages are counted after every run; one damaged page no longer stops the rest of the file.','— чіткіша темна тема й перемикач теми, зручніше на телефоні та з клавіатури, підтвердження перед очищенням, мережу заборонено в самій сторінці.':'— clearer dark theme and a theme switch, easier to use on phones and with a keyboard, confirmation before clearing, network access blocked by the page itself.','— нова назва Semekha Scan Converter в обох мовах, метаданих PDF, звітах Excel і назвах файлів.':'— renamed to Semekha Scan Converter in both languages, PDF metadata, Excel reports and file names.','— англійська мова інтерфейсу.':'— English interface.',
+'Що нового':'What’s new','— сторінки PDF перетягуються мишею або пальцем; скасування кожної зміни; двосторонній скан складається парами; пошук порожніх і перевернутих сторінок.':'— PDF pages can be dragged with a mouse or a finger; every change can be undone; two-sided scans are put in pairs; empty and turned pages are found.','Двосторонній скан парами; пошук порожніх і перевернутих сторінок; скасування змін':'Two-sided scans in pairs; finding empty and turned pages; undo','Скасувати / повернути зміну сторінок PDF':'Undo / redo a change to PDF pages','— обробка у фоні: сторінка не зависає навіть на сотнях аркушів і працює у прихованій вкладці; звірка сторінок після кожного запуску; одна пошкоджена сторінка не зупиняє решту файлу.':'— background processing: the page stays responsive even with hundreds of sheets and keeps working in a hidden tab; pages are counted after every run; one damaged page no longer stops the rest of the file.','— чіткіша темна тема й перемикач теми, зручніше на телефоні та з клавіатури, підтвердження перед очищенням, мережу заборонено в самій сторінці.':'— clearer dark theme and a theme switch, easier to use on phones and with a keyboard, confirmation before clearing, network access blocked by the page itself.','— нова назва Semekha Scan Converter в обох мовах, метаданих PDF, звітах Excel і назвах файлів.':'— renamed to Semekha Scan Converter in both languages, PDF metadata, Excel reports and file names.','— англійська мова інтерфейсу.':'— English interface.',
 '— онлайн-версія на GitHub Pages, формат PNG і «Авто», автоповтор, звіт Excel, «було → стало», гарячі клавіші, компактний інтерфейс, шрифт IBM Plex Sans.':'— online version on GitHub Pages, PNG and “Auto” formats, auto-repeat, Excel report, “before → after”, keyboard shortcuts, compact interface, IBM Plex Sans font.',
 '— інтерфейс із меню й панеллю параметрів, робота без інтернету, папка → PDF, вирівнювання й обрізання, шаблон назв, розділення PDF.':'— interface with a menu and a parameters panel, offline mode, folder → PDF, deskew and crop, name template, PDF splitting.',
 '— розбиття TIFF і PDF на JPEG, цілі папки без дублів, збирання PDF зі стисненням, покращення зображення, історія.':'— split TIFF and PDF into JPEG, whole folders without duplicates, merge into compressed PDF, image enhancement, history.',
@@ -1346,6 +1455,86 @@ async function renderItem(it,dpi){
   if(it.rot%4){const r=it.rot%4,sw=r%2;const [c2,x]=canvas(sw?cv.height:cv.width,sw?cv.width:cv.height);x.translate(c2.width/2,c2.height/2);x.rotate(r*Math.PI/2);x.drawImage(cv,-cv.width/2,-cv.height/2);cv.width=cv.height=0;cv=c2;if(sw)[pw,ph]=[ph,pw];}
   return{cv,pw,ph};
 }
+/* ================= огляд сторінки: порожня? як повернутий текст? ================= */
+/* зв'язні темні плями: [{x,y,w,h,n,p}], p — точки (індекси) */
+function blobs(dark,W,H,min,max){
+  const seen=new Uint8Array(W*H),out=[],st=new Int32Array(W*H);
+  for(let i=0;i<dark.length;i++){
+    if(!dark[i]||seen[i])continue;
+    let sp=0,x0=W,x1=0,y0=H,y1=0;const p=[];st[sp++]=i;seen[i]=1;let n=0;
+    while(sp){
+      const k=st[--sp],x=k%W,y=(k-x)/W;n++;if(n<=max)p.push(k);
+      if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      for(let b=y>0?-1:0;b<=(y<H-1?1:0);b++)for(let a=x>0?-1:0;a<=(x<W-1?1:0);a++){const q=k+b*W+a;if(dark[q]&&!seen[q]){seen[q]=1;st[sp++]=q;}}
+    }
+    if(n>=min)out.push({x:x0,y:y0,w:x1-x0+1,h:y1-y0+1,n,p});
+  }
+  return out;
+}
+/* темніше за середнє навколо на lim */
+function darker(g,W,H,r,lim){
+  const W1=W+1,I=new Float64Array(W1*(H+1)),out=new Uint8Array(W*H);
+  for(let y=0;y<H;y++){let row=0;for(let x=0;x<W;x++){row+=g[y*W+x];I[(y+1)*W1+x+1]=I[y*W1+x+1]+row;}}
+  for(let y=0;y<H;y++){const a=Math.max(0,y-r),b=Math.min(H,y+r+1);for(let x=0;x<W;x++){const l=Math.max(0,x-r),q=Math.min(W,x+r+1);
+    if(g[y*W+x]<(I[b*W1+q]-I[a*W1+q]-I[b*W1+l]+I[a*W1+l])/((b-a)*(q-l))-lim)out[y*W+x]=1;}}
+  return out;
+}
+/* порожня: немає нічого, крім пилу, тіні краю і дірок від діркопробивача. Самотній номер сторінки — вже не порожня */
+function isBlank(cv){
+  const {g,w,h}=grayOf(cv,900),hs=new Uint32Array(256);for(const v of g)hs[v]++;
+  let c=0,med=0;while(med<255&&(c+=hs[med])<g.length/2)med++;
+  if(med<110)return false;
+  const ex=w*0.025,ey=h*0.025;let ink=0;
+  for(const b of blobs(darker(g,w,h,24,28),w,h,10,0)){
+    if(b.x<ex||b.y<ey||b.x+b.w>w-ex||b.y+b.h>h-ey)continue;
+    const side=Math.max(b.w,b.h),round=Math.min(b.w,b.h)/side>0.8&&b.n/(b.w*b.h)>0.6,cx=b.x+b.w/2,cy=b.y+b.h/2;
+    if(round&&side>=10&&side<=30&&Math.min(cx/w,1-cx/w,cy/h,1-cy/h)<0.1)continue;
+    ink+=b.n;if(ink>=30)return false;
+  }
+  return true;
+}
+/* ---- напрям тексту: форма кожної літери порівнюється з літерами звичайних шрифтів у чотирьох поворотах ---- */
+const GS=14,GN=GS*GS;
+/* пляма → сітка GS×GS, середнє 0, довжина 1 */
+function shape(b,W){
+  const v=new Float32Array(GN),cnt=new Float32Array(GN);
+  const on=new Uint8Array(b.w*b.h);for(const k of b.p){const x=k%W,y=(k-x)/W;on[(y-b.y)*b.w+x-b.x]=1;}
+  const M=GS*2;for(let y=0;y<M;y++)for(let x=0;x<M;x++)v[(y>>1)*GS+(x>>1)]+=on[Math.min(b.h-1,Math.floor((y+0.5)*b.h/M))*b.w+Math.min(b.w-1,Math.floor((x+0.5)*b.w/M))];
+  /* легке розмиття, щоб товщина штриха важила менше */
+  for(let y=0;y<GS;y++)for(let x=0;x<GS;x++){let s=0,n=0;for(let a=-1;a<=1;a++)for(let q=-1;q<=1;q++){const Y=y+a,X=x+q;if(Y<0||X<0||Y>=GS||X>=GS)continue;const f=a||q?1:3;s+=v[Y*GS+X]*f;n+=f;}cnt[y*GS+x]=s/n;}
+  let m=0;for(const z of cnt)m+=z;m/=GN;let l=0;for(let i=0;i<GN;i++){cnt[i]-=m;l+=cnt[i]*cnt[i];}
+  l=Math.sqrt(l);if(l<1e-6)return null;for(let i=0;i<GN;i++)cnt[i]/=l;return cnt;
+}
+/* поворот сітки на 90° за годинниковою */
+const turnShape=s=>{const o=new Float32Array(GN);for(let y=0;y<GS;y++)for(let x=0;x<GS;x++)o[x*GS+GS-1-y]=s[y*GS+x];return o;};
+let glyphs=null;
+function glyphSet(){
+  if(glyphs)return glyphs;glyphs=[];
+  const S=64,[c,x]=canvas(S*2,S*2);x.textBaseline='alphabetic';
+  for(const font of ['serif','sans-serif','bold sans-serif','monospace'])for(const ch of 'абвгґдеєжзийклмнопрстуфхцчшщьюяАБВГДЕЄЖЗКЛМРСТУФЦЧЩЬЮЯabcdefghijkmnpqrtuvwyABCDEFGJKLMPQRTUVWY1234567890'){
+    x.fillStyle='#fff';x.fillRect(0,0,S*2,S*2);x.fillStyle='#000';x.font=font.replace(/^(bold )?/,'$1'+S+'px ');x.fillText(ch,S/2,S*1.3);
+    const d=x.getImageData(0,0,S*2,S*2).data,dark=new Uint8Array(S*S*4);for(let i=0;i<dark.length;i++)dark[i]=d[i*4]<128?1:0;
+    const b=blobs(dark,S*2,S*2,20,S*S*4).sort((p,q)=>q.n-p.n)[0];if(!b)continue;
+    const s=shape(b,S*2);if(s)glyphs.push({s,r:Math.log(b.w/b.h)});
+  }
+  c.width=0;return glyphs;
+}
+/* на скільки чвертей повернути за годинниковою, щоб текст став рівно; null — не певен */
+function textTurn(cv){
+  const {g,w,h}=grayOf(cv,1800),L=[];
+  for(const b of blobs(darker(g,w,h,20,30),w,h,20,6000)){const a=Math.max(b.w,b.h),z=Math.min(b.w,b.h);if(a>=9&&a<=90&&z>=5&&a/z<3&&b.n/(b.w*b.h)<0.85&&b.n<=6000)L.push(b);}
+  if(L.length<25)return null;
+  const st=Math.max(1,L.length/350),G=glyphSet(),vote=[0,0,0,0];let used=0;
+  for(let i=0;i<L.length;i+=st){
+    const b=L[Math.floor(i)];let s=shape(b,w),r=Math.log(b.w/b.h);if(!s)continue;
+    const best=[0,0,0,0];
+    for(let t=0;t<4;t++){for(const q of G){if(Math.abs(q.r-r)>0.3)continue;let k=0;for(let j=0;j<GN;j++)k+=s[j]*q.s[j];if(k>best[t])best[t]=k;}s=turnShape(s);r=-r;}
+    const o=[0,1,2,3].sort((a,z)=>best[z]-best[a]);if(best[o[0]]<0.8)continue;
+    used++;vote[o[0]]+=Math.min(0.15,best[o[0]]-best[o[1]]);
+  }
+  const o=[0,1,2,3].sort((a,z)=>vote[z]-vote[a]);
+  return used>=20&&vote[o[0]]>0.4&&vote[o[0]]>vote[o[1]]*1.5?o[0]:null;
+}
 /* ================= рушій сторінок: той самий код у фоновому потоці й на сторінці ================= */
 const srcs=new Map();
 const srcOf=a=>srcs.get(a.id);
@@ -1361,6 +1550,11 @@ const OPS={
   async open(a){const s=await makeSrc(new File([a.buf],a.name));if(s.buf)s.file=null;srcs.set(a.id,s);return{n:s.n,bil:!!s.ifds&&s.ifds.every(isBilevel)};},
   free(a){const s=srcs.get(a.id);if(s){freeSrc(s);srcs.delete(a.id);}},
   async render(a){const r=await renderItem({src:srcOf(a),idx:a.idx,rot:0},a.dpi);return{pv:bitmapOf(r.cv)};},
+  /* порожня? скільки чвертей довернути? */
+  async inspect(a){
+    const cv=a.id?(await renderItem({src:srcOf(a),idx:a.idx,rot:0},200)).cv:canvasOf(a),blank=isBlank(cv),up=blank?null:textTurn(cv);
+    cv.width=cv.height=0;return{blank,up};
+  },
   /* сторінка → окремий файл */
   async split(a){
     let cv,bil=false,odpi=a.dpi;
@@ -1910,11 +2104,11 @@ async function addPdfFiles(files){
   if(!list.length){$('pmsg').textContent=T('Потрібні файли PDF, JPEG, PNG або TIFF.','PDF, JPEG, PNG or TIFF files are needed.');return;}
   if(!pItems.length)$('p-name').value=stem(list[0].name);
   clearPreview('pdf-files');
-  let shown=0;
+  let shown=0,first=true;
   for(const f of list){
     let s;try{$('pmsg').textContent=T('Читаю ','Reading ')+f.name+'…';s=await addSrc(f);}
     catch(e){$('pmsg').textContent=T('Не вдалося прочитати «'+f.name+'»: ','Could not read “'+f.name+'”: ')+(e.message||e);continue;}
-    pSrc.push(s);for(let i=0;i<s.n;i++)pItems.push({key:s.id+'_'+i,src:s,idx:i,rot:0,thumb:null});
+    pSrc.push(s);if(first&&pItems.length){pUndo.push(pSnap());pRedo=[];}first=false;for(let i=0;i<s.n;i++)pItems.push({key:s.id+'_'+i,src:s,idx:i,rot:0,thumb:null});
     if(Date.now()-shown>300){drawPages();shown=Date.now();}
   }
   $('pmsg').textContent='';drawPages();thumbs();estimateSoon();
@@ -1929,29 +2123,31 @@ async function thumbs(){
     it.busy=false;drawThumb(it);await tick();
   }
 }
-const thumbImg=it=>it.thumb?`<img src="${it.thumb}" alt="" style="transform:rotate(${it.rot*90}deg)">`:'';
+const thumbImg=it=>it.thumb?`<img draggable="false" src="${it.thumb}" alt="" style="transform:rotate(${it.rot*90}deg)">`:'';
 function drawThumb(it){const c=$('pages').children[pItems.indexOf(it)];if(c)c.querySelector('.th').insertAdjacentHTML('beforeend',thumbImg(it));}
 const KN={pdf:'PDF',tif:'TIFF',img:'IMG'};
 function drawPages(){
   const ae=document.activeElement,keep=ae&&$('pages').contains(ae)&&ae.dataset.a?{a:ae.dataset.a,i:ae.dataset.i}:null;
   const lastIdx=pItems.length-1;
-  $('pages').innerHTML=pItems.map((it,i)=>`<div class="pc"><div class="th"><i>${i+1}</i><em>${KN[it.src.kind]}</em>${thumbImg(it)}</div><p class="cap">${esc(it.src.name)}${it.src.n>1?T(' · с.',' · p.')+(it.idx+1):''}</p><div class="bt"><button type="button" data-a="l" data-i="${i}"${i===0?' disabled':''} title="${T('Раніше','Earlier')}" aria-label="${T('Перемістити раніше','Move earlier')}">←</button><button type="button" data-a="r" data-i="${i}"${i===lastIdx?' disabled':''} title="${T('Пізніше','Later')}" aria-label="${T('Перемістити пізніше','Move later')}">→</button><button type="button" data-a="o" data-i="${i}" title="${T('Повернути на 90°','Rotate 90°')}" aria-label="${T('Повернути на 90°','Rotate 90°')}">⟳</button><button type="button" data-a="x" data-i="${i}" title="${T('Видалити','Delete')}" aria-label="${T('Видалити сторінку','Delete page')}">✕</button></div></div>`).join('');
+  $('pages').innerHTML=pItems.map((it,i)=>`<div class="pc${isEmpty(it)||isTurned(it)?' q':''}"><div class="th" title="${T('Перетягніть, щоб змінити порядок','Drag to reorder')}"><i>${i+1}</i><em>${KN[it.src.kind]}</em>${thumbImg(it)}${pageMark(it)}</div><p class="cap">${esc(it.src.name)}${it.src.n>1?T(' · с.',' · p.')+(it.idx+1):''}</p><div class="bt"><button type="button" data-a="l" data-i="${i}"${i===0?' disabled':''} title="${T('Раніше','Earlier')}" aria-label="${T('Перемістити раніше','Move earlier')}">←</button><button type="button" data-a="r" data-i="${i}"${i===lastIdx?' disabled':''} title="${T('Пізніше','Later')}" aria-label="${T('Перемістити пізніше','Move later')}">→</button><button type="button" data-a="o" data-i="${i}" title="${T('Повернути на 90°','Rotate 90°')}" aria-label="${T('Повернути на 90°','Rotate 90°')}">⟳</button><button type="button" data-a="x" data-i="${i}" title="${T('Видалити','Delete')}" aria-label="${T('Видалити сторінку','Delete page')}">✕</button></div></div>`).join('');
   if(keep){const el=$('pages').querySelector(`button[data-i="${keep.i}"][data-a="${keep.a}"]:not(:disabled)`);if(el)el.focus();}
-  const n=pItems.length;
-  $('pinfo').textContent=n?T('Сторінок: '+n+' з '+pl(pSrc.length,'файлу','файлів','файлів')+'. Порядок, поворот і видалення — кнопками під сторінками.','Pages: '+n+' from '+enPl(pSrc.length,'file')+'. Reorder, rotate and delete with the buttons under each page.'):'';
+  const n=pItems.length,srcN=new Set(pItems.map(i=>i.src)).size;
+  $('pinfo').textContent=n?T('Сторінок: '+n+' з '+pl(srcN,'файлу','файлів','файлів')+'. Порядок змінюється перетягуванням або кнопками під сторінками.','Pages: '+n+' from '+enPl(srcN,'file')+'. Reorder by dragging or with the buttons under each page.'):'';
   $('pdrop').classList.toggle('small',!!n);
   ['psort','pclr','pmake'].forEach(k=>$(k).disabled=!n||pBusy);
   $('p-add').classList.toggle('pri',!n);$('pmake').classList.toggle('pri',!!n);
   if(!n){$('est').textContent='—';$('estSub').textContent=T('Додайте файли','Add files');$('estNote').textContent='';}
+  pagesUI();
 }
 $('pages').addEventListener('click',e=>{
   const b=e.target.closest('button[data-a]');if(!b||pBusy)return;const i=+b.dataset.i,a=b.dataset.a;
-  let ni=i,na=a;
+  let ni=i,na=a;const was=pSnap();
   if(a==='l'&&i>0){[pItems[i-1],pItems[i]]=[pItems[i],pItems[i-1]];ni=i-1;if(ni===0)na='r';}
   else if(a==='r'&&i<pItems.length-1){[pItems[i+1],pItems[i]]=[pItems[i],pItems[i+1]];ni=i+1;if(ni===pItems.length-1)na='l';}
   else if(a==='o')pItems[i].rot=(pItems[i].rot+1)%4;
   else if(a==='x'){pItems.splice(i,1);ni=Math.min(i,pItems.length-1);}
   else return;
+  pUndo.push(was);if(pUndo.length>200)pUndo.shift();pRedo=[];
   drawPages();
   if(pItems.length){
     const target=$('pages').querySelector(`button[data-i="${ni}"][data-a="${na}"]:not(:disabled)`)||$('pages').querySelector(`button[data-i="${ni}"]:not(:disabled)`);
@@ -1959,8 +2155,8 @@ $('pages').addEventListener('click',e=>{
   }else $('pdrop').focus();
   estimateSoon();
 });
-$('psort').onclick=()=>{if(pBusy)return;pItems.sort((a,b)=>coll.compare(a.src.name,b.src.name)||a.idx-b.idx);drawPages();estimateSoon();};
-function clearPdf(){clearTimeout(estT);estTok++;estPending=false;pSrc.forEach(dropSrc);pSrc=[];pItems=[];$('pmsg').textContent='';$('pprog').hidden=true;$('pprog').firstElementChild.style.width='0%';$('pprog').setAttribute('aria-valuenow','0');clearPreview('pdf-files');drawPages();}
+$('psort').onclick=()=>{if(pBusy)return;pChange(()=>pItems.sort((a,b)=>coll.compare(a.src.name,b.src.name)||a.idx-b.idx));drawPages();estimateSoon();};
+function clearPdf(){clearTimeout(estT);estTok++;estPending=false;pSrc.forEach(dropSrc);pSrc=[];pItems=[];pUndo=[];pRedo=[];$('pmsg').textContent='';$('pprog').hidden=true;$('pprog').firstElementChild.style.width='0%';$('pprog').setAttribute('aria-valuenow','0');clearPreview('pdf-files');drawPages();}
 $('pclr').onclick=()=>{if(!pBusy&&pItems.length)armConfirm($('pclr'),'Очистити','Clear','Точно очистити?','Confirm clear?',clearPdf);};
 $('p-add').onclick=()=>$('pfile').click();
 
@@ -2008,8 +2204,7 @@ document.querySelectorAll('[data-mb]').forEach(b=>b.onclick=()=>{$('p-mb').value
 
 /* створення */
 $('pmake').onclick=async()=>{
-  if(pBusy||!pItems.length)return;pBusy=true;pStop=false;clearTimeout(estT);estTok++;$('pmake').disabled=true;$('pstop').hidden=false;
-  document.querySelectorAll('#nav button,#tb-pdf button:not(#pstop)').forEach(b=>b.disabled=true);
+  if(pBusy||!pItems.length)return;pLock(true);pStop=false;clearTimeout(estT);estTok++;
   const pr=f=>{const p=Math.round(f*100);$('pprog').hidden=p<=0;$('pprog').firstElementChild.style.width=p+'%';$('pprog').setAttribute('aria-valuenow',String(p));},pmsg=t=>$('pmsg').textContent=t,stop=()=>pStop;
   const base=safeName($('p-name').value)||T('документ','document'),sp=$('p-split').value,n=pItems.length,e=E();
   try{
@@ -2047,11 +2242,130 @@ $('pmake').onclick=async()=>{
     const nf=[...new Set(pItems.map(i=>i.src.name))].length;
     if(ok)hist('Зібрано PDF',desc+T(' з '+pl(nf,'файлу','файлів','файлів'),' from '+enPl(nf,'file'))+(pm()==='keep'?'':enhText()));
   }catch(err){pmsg(err.message==='зупинено'?T('Зупинено.','Stopped.'):T('Помилка: ','Error: ')+(err.message||err));}
-  pBusy=false;$('pstop').hidden=true;document.querySelectorAll('#nav button,#tb-pdf button').forEach(b=>b.disabled=false);drawPages();
+  pLock(false);
   if(estPending&&pItems.length)estimateSoon();
 };
 $('pstop').onclick=()=>{pStop=true;};
 
+/* ================= сторінки PDF: скасування, перетягування, двосторонній скан, перевірка ================= */
+let pUndo=[],pRedo=[];
+const pSnap=()=>pItems.map(it=>[it,it.rot]);
+function pRestore(s){pItems=s.map(([it,r])=>{it.rot=r;return it;});}
+/* кожна зміна списку йде через pChange: так її завжди можна скасувати */
+function pChange(fn){pUndo.push(pSnap());if(pUndo.length>200)pUndo.shift();pRedo=[];fn();}
+function pStep(from,to){
+  if(pBusy||!from.length)return;const btn=document.activeElement;
+  to.push(pSnap());pRestore(from.pop());drawPages();thumbs();estimateSoon();
+  if(btn&&btn.disabled)$(btn.id==='pundo'?'predo':'pundo').focus();
+}
+$('pundo').onclick=()=>pStep(pUndo,pRedo);
+$('predo').onclick=()=>pStep(pRedo,pUndo);
+/* блокування панелей на час роботи */
+function pLock(on){
+  pBusy=on;$('pstop').hidden=!on;
+  document.querySelectorAll('#nav button,#tb-pdf button:not(#pstop),#ptools button,#duplex button,#pfound button').forEach(b=>b.disabled=on);
+  if(!on)drawPages();
+}
+
+/* ---- перетягування: мишею одразу, пальцем — після утримання ---- */
+let drag=null;
+function dragAt(x,y){
+  let best=null,bd=1e9;
+  [...$('pages').children].forEach((c,i)=>{const r=c.getBoundingClientRect(),dx=Math.max(r.left-x,0,x-r.right),dy=Math.max(r.top-y,0,y-r.bottom),d=dx+dy*3;if(d<bd){bd=d;best={i,after:x>r.left+r.width/2};}});
+  return best?best.i+(best.after?1:0):0;
+}
+function dragMark(){
+  const L=[...$('pages').children];L.forEach(c=>c.classList.remove('to-l','to-r'));
+  if(!drag||!drag.on||drag.to===drag.i||drag.to===drag.i+1)return;
+  if(drag.to<L.length)L[drag.to].classList.add('to-l');else L[L.length-1].classList.add('to-r');
+}
+function dragStart(){drag.on=true;drag.el.classList.add('drag');document.body.classList.add('dragging');drag.to=dragAt(drag.x,drag.y);dragMark();dragScroll();}
+/* біля краю екрана сторінка прокручується сама */
+function dragScroll(){
+  if(!drag||!drag.on)return;const m=60,v=drag.y<m?-(m-drag.y)/4:drag.y>innerHeight-m?(drag.y-innerHeight+m)/4:0;
+  if(v){let e=$('pages');while(e&&!(e.scrollHeight>e.clientHeight+1&&/auto|scroll/.test(getComputedStyle(e).overflowY)))e=e.parentElement;(e||document.scrollingElement).scrollBy(0,v);drag.to=dragAt(drag.x,drag.y);dragMark();}
+  setTimeout(dragScroll,16);
+}
+function dragEnd(drop){
+  if(!drag)return;const d=drag;clearTimeout(d.t);drag=null;d.el.classList.remove('drag');document.body.classList.remove('dragging');dragMark();
+  if(!drop||!d.on||pBusy||d.to===d.i||d.to===d.i+1)return;
+  pChange(()=>{const [it]=pItems.splice(d.i,1);pItems.splice(d.to>d.i?d.to-1:d.to,0,it);});
+  drawPages();estimateSoon();
+}
+$('pages').addEventListener('pointerdown',e=>{
+  const th=e.target.closest('.th');if(!th||pBusy||e.button||drag)return;const el=th.parentElement;
+  drag={el,i:[...$('pages').children].indexOf(el),x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,on:false,id:e.pointerId};
+  if(e.pointerType!=='mouse')drag.t=setTimeout(()=>{if(drag)dragStart();},350);else drag.mouse=true;
+});
+document.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;drag.x=e.clientX;drag.y=e.clientY;const far=Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)>6;
+  if(!drag.on){if(!far)return;if(drag.mouse)dragStart();else dragEnd(false);return;}
+  drag.to=dragAt(drag.x,drag.y);dragMark();
+});
+document.addEventListener('pointerup',e=>{if(drag&&e.pointerId===drag.id)dragEnd(true);});
+document.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.id)dragEnd(false);});
+$('pages').addEventListener('touchmove',e=>{if(drag&&drag.on)e.preventDefault();},{passive:false});
+$('pages').addEventListener('contextmenu',e=>{if(drag)e.preventDefault();});
+$('pages').addEventListener('dragstart',e=>e.preventDefault());
+
+/* ---- двосторонній скан: спершу всі лицьові, потім усі зворотні ---- */
+/* скільки лицьових; 0 — порівну не ділиться */
+function duplexHalf(){
+  const n=pItems.length,set=[...new Set(pItems.map(i=>i.src))];
+  if(set.length===2){const a=pItems.findIndex(i=>i.src!==pItems[0].src);if(pItems.slice(a).every(i=>i.src!==pItems[0].src))return a*2===n?a:0;}
+  return n%2?0:n/2;
+}
+function duplexUI(){
+  if($('duplex').hidden)return;const n=pItems.length,h=duplexHalf();
+  $('dupInfo').textContent=!n?T('Додайте файли.','Add files.'):h?T('Лицьові — сторінки 1–'+h+', зворотні — '+(h+1)+'–'+n+'.','Fronts are pages 1–'+h+', backs are pages '+(h+1)+'–'+n+'.'):T('Лицьових і зворотних сторінок має бути порівну. Проскануйте й порожні звороти, їх можна вилучити потім.','There must be as many backs as fronts. Scan the empty backs too, you can remove them later.');
+  $('dupGo').disabled=!h||pBusy;
+}
+$('pduplex').onclick=()=>{const o=$('duplex').hidden;$('duplex').hidden=!o;$('pduplex').setAttribute('aria-expanded',String(o));duplexUI();};
+$('dupGo').onclick=()=>{
+  const h=duplexHalf();if(!h||pBusy)return;
+  pChange(()=>{const f=pItems.slice(0,h),b=pItems.slice(h);if($('dupRev').value==='rev')b.reverse();pItems=f.flatMap((x,i)=>[x,b[i]]);});
+  $('duplex').hidden=true;$('pduplex').setAttribute('aria-expanded','false');drawPages();estimateSoon();$('pundo').focus();
+  $('pmsg').textContent=T('Сторінки складено парами: лицьова, зворотна. Перевірте порядок; якщо не так — «Скасувати».','Pages are paired: front, back. Check the order; if it is wrong, press “Undo”.');
+};
+
+/* ---- пошук порожніх і перевернутих ---- */
+const isTurned=it=>!!it.seen&&it.seen.up!==null&&it.seen.up!==it.rot;
+const isEmpty=it=>!!it.seen&&it.seen.blank;
+async function inspectItem(it){
+  const s=it.src;if(s.kind!=='pdf')return engine('inspect',{src:s,idx:it.idx});
+  const {cv}=await renderItem({...it,rot:0},150);return engine('inspect',{cv});
+}
+$('pcheck').onclick=async()=>{
+  if(pBusy||!pItems.length)return;pLock(true);pStop=false;
+  const todo=pItems.filter(it=>!it.seen);let i=0,bad=0;
+  try{
+    for await(const r of ahead(todo.length,k=>inspectItem(todo[k]).catch(()=>null))){
+      if(pStop)break;if(r)todo[i].seen=r;else bad++;i++;
+      $('pmsg').textContent=T('Перевіряю сторінки: ','Checking pages: ')+i+T(' з ',' of ')+todo.length;$('pprog').hidden=false;$('pprog').firstElementChild.style.width=Math.round(i/todo.length*100)+'%';$('pprog').setAttribute('aria-valuenow',String(Math.round(i/todo.length*100)));await tick();
+    }
+  }finally{
+    pLock(false);$('pprog').hidden=true;
+    const e=pItems.filter(isEmpty).length,t=pItems.filter(isTurned).length;
+    $('pmsg').textContent=(pStop?T('Зупинено. ','Stopped. '):'')+(e||t?T('Знайдено порожніх: '+e+', повернутих: '+t+'. Подивіться позначені сторінки й вирішіть.','Found empty: '+e+', turned: '+t+'. Look at the marked pages and decide.'):T('Порожніх і повернутих сторінок не знайдено.','No empty or turned pages found.'))+(bad?T(' Не вдалося перевірити: ',' Could not check: ')+bad+'.':'');
+    if(estPending&&pItems.length)estimateSoon();
+  }
+};
+function foundUI(){
+  const e=pItems.filter(isEmpty).length,t=pItems.filter(isTurned).length;
+  $('pfound').hidden=!e&&!t;$('pdelb').hidden=!e;$('pturn').hidden=!t;$('pdelb').disabled=$('pturn').disabled=pBusy;
+  $('pdelb').textContent=T('Вилучити порожні: ','Remove empty: ')+e;$('pturn').textContent=T('Повернути рівно: ','Turn upright: ')+t;
+}
+$('pdelb').onclick=()=>{if(pBusy)return;pChange(()=>{pItems=pItems.filter(it=>!isEmpty(it));});drawPages();estimateSoon();$('pundo').focus();};
+$('pturn').onclick=()=>{if(pBusy)return;pChange(()=>pItems.forEach(it=>{if(isTurned(it))it.rot=it.seen.up;}));drawPages();estimateSoon();$('pundo').focus();};
+const pageMark=it=>isEmpty(it)?`<b class="mk">${T('Порожня?','Empty?')}</b>`:isTurned(it)?`<b class="mk">${T('Повернута?','Turned?')}</b>`:'';
+/* стан кнопок і панелей після кожного перемальовування */
+function pagesUI(){
+  const n=pItems.length;$('ptools').hidden=!n&&!pUndo.length&&!pRedo.length;
+  $('pundo').disabled=pBusy||!pUndo.length;$('predo').disabled=pBusy||!pRedo.length;
+  $('pduplex').disabled=pBusy||n<2;$('pcheck').disabled=pBusy||!n;
+  if(n<2&&!$('duplex').hidden){$('duplex').hidden=true;$('pduplex').setAttribute('aria-expanded','false');}
+  duplexUI();foundUI();
+}
 /* ================= покращення: події ================= */
 let enhT=0;
 function enhChanged(){drawPreview();saveSet();clearTimeout(enhT);enhT=setTimeout(()=>{if(sources.length)runOne();if(pItems.length)estimateSoon();},500);}
@@ -2088,9 +2402,10 @@ document.addEventListener('keydown',e=>{
     if(curView.endsWith('-dir')){if(!$('conv').disabled)$('conv').click();else if(!$('find').disabled)$('find').click();}
     else if(curView==='pdf-files'&&!$('pmake').disabled)$('pmake').click();
     else if(curView==='split-files'&&!$('all').disabled)$('all').click();return;}
-  if(k==='Escape'){if(busy)$('stop').click();if(pBusy)$('pstop').click();}
+  if(mod&&curView==='pdf-files'&&/^[zy]$/i.test(k)&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)){e.preventDefault();$(k.toLowerCase()==='y'||e.shiftKey?'predo':'pundo').click();return;}
+  if(k==='Escape'){if(drag){dragEnd(false);return;}if(busy)$('stop').click();if(pBusy)$('pstop').click();}
 });
-[['choose','Ctrl+O'],['find','Ctrl+Enter'],['conv','Ctrl+Enter'],['f-add','Ctrl+O'],['p-add','Ctrl+O'],['pmake','Ctrl+Enter'],['all','Ctrl+Enter'],['pstop','Esc']].forEach(([id,k])=>{$(id).title=($(id).title?$(id).title+' · ':'')+k;});
+[['choose','Ctrl+O'],['find','Ctrl+Enter'],['conv','Ctrl+Enter'],['f-add','Ctrl+O'],['p-add','Ctrl+O'],['pmake','Ctrl+Enter'],['all','Ctrl+Enter'],['pstop','Esc'],['pundo','Ctrl+Z'],['predo','Ctrl+Shift+Z']].forEach(([id,k])=>{$(id).title=($(id).title?$(id).title+' · ':'')+k;});
 document.querySelectorAll('#nav [data-view]').forEach((b,i)=>b.title='Alt+'+(i+1));
 
 /* ================= мова: застосування й перемикання ================= */
@@ -2114,6 +2429,7 @@ function setLang(l){
   if(!LANGS.includes(l)||l===lang)return;
   applyLang(l);refreshAll();hdraw();drawPages();drawOne();draw();autoInfo();
   view(curView);
+  if(!pBusy)$('pmsg').textContent='';
   if(pItems.length&&!pBusy)estimateSoon();
 }
 document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>setLang(b.dataset.lang));

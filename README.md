@@ -27,7 +27,8 @@ The interface is in English and Ukrainian — switch it in the sidebar or in *Se
 - Excel report (`.xlsx`) with "before → after" sizes
 
 **Merge into PDF**
-- PDF, JPEG, PNG, TIFF → one PDF; reorder, rotate and delete pages
+- PDF, JPEG, PNG, TIFF → one PDF; reorder by dragging, rotate and delete pages, with undo
+- Two-sided scans (all fronts, then all backs) are put in pairs; empty, sideways and upside-down pages are found and marked
 - Three compression modes: lossless merge, chosen quality, or **"no larger than X MB"** with a live size estimate
 - Black-and-white pages are stored as 1-bit images — a two-page scan takes ~70 KB instead of ~600 KB
 - Split the result: every N pages, one page per file, per source file, or into parts of at most X MB
@@ -42,7 +43,7 @@ The interface is in English and Ukrainian — switch it in the sidebar or in *Se
 - History of all operations, exportable to Excel
 - Settings are remembered; export/import a settings file to share with colleagues
 - English and Ukrainian interface; the choice is remembered (or open the page with `?lang=en` / `?lang=uk`)
-- Keyboard shortcuts: `Ctrl+O` open, `Ctrl+Enter` run, `Esc` stop, `Alt+1…6` switch section
+- Keyboard shortcuts: `Ctrl+O` open, `Ctrl+Enter` run, `Esc` stop, `Ctrl+Z` undo page changes, `Alt+1…6` switch section
 - Works without an internet connection — all libraries and fonts are embedded
 
 ## AI cabinet (trial)
@@ -103,7 +104,7 @@ npm run build      # → index.html and ai.html (~1.1 MB each)
 
 ### Tests
 
-End-to-end tests run the built `index.html` in Chromium, Firefox and WebKit: both languages, splitting, merging, whole folders with direct writing, auto-repeat, difficult scans (`tests/e2e/fixtures`), 500 pages, equal results with and without background threads, and a check that the page makes no external requests. The AI cabinet is tested against a stand-in for the model, without a key or real requests.
+End-to-end tests run the built `index.html` in Chromium, Firefox and WebKit: both languages, splitting, merging, whole folders with direct writing, auto-repeat, difficult scans (`tests/e2e/fixtures`), 500 pages, dragging, undo and page checks, equal results with and without background threads, and a check that the page makes no external requests. The AI cabinet is tested against a stand-in for the model, without a key or real requests.
 
 ```bash
 npm install

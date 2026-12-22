@@ -13,6 +13,11 @@ const OPS={
   async open(a){const s=await makeSrc(new File([a.buf],a.name));if(s.buf)s.file=null;srcs.set(a.id,s);return{n:s.n,bil:!!s.ifds&&s.ifds.every(isBilevel)};},
   free(a){const s=srcs.get(a.id);if(s){freeSrc(s);srcs.delete(a.id);}},
   async render(a){const r=await renderItem({src:srcOf(a),idx:a.idx,rot:0},a.dpi);return{pv:bitmapOf(r.cv)};},
+  /* порожня? скільки чвертей довернути? */
+  async inspect(a){
+    const cv=a.id?(await renderItem({src:srcOf(a),idx:a.idx,rot:0},200)).cv:canvasOf(a),blank=isBlank(cv),up=blank?null:textTurn(cv);
+    cv.width=cv.height=0;return{blank,up};
+  },
   /* сторінка → окремий файл */
   async split(a){
     let cv,bil=false,odpi=a.dpi;
