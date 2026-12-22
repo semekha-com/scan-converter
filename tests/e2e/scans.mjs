@@ -2,7 +2,7 @@
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { chromium, firefox, webkit } from 'playwright';
-import { PDFDocument } from 'pdf-lib/dist/pdf-lib.esm.js';
+import { PDFDocument, pushGraphicsState, popGraphicsState, concatTransformationMatrix, drawObject } from 'pdf-lib/dist/pdf-lib.esm.js';
 import JSZip from 'jszip/lib/index.js';
 import { REPO, BROWSERS, ok, serve, watch } from './common.mjs';
 import { INIT, put, list, idle } from './folder.mjs';
@@ -45,6 +45,16 @@ function longTiff(n) {
   const b = readFileSync(FIX + 'lzw.tif'), o = b.readUInt32LE(4), len = 2 + b.readUInt16LE(o) * 12 + 4, parts = [Buffer.from(b)];
   for (let i = 0; i < n; i++) { const f = Buffer.from(b.subarray(o, o + len)); f.writeUInt32LE(i < n - 1 ? b.length + (i + 1) * len : 0, len - 4); parts.push(f); }
   parts[0].writeUInt32LE(b.length, 4); return Buffer.concat(parts);
+}
+// a PDF of 1-bit pictures: page i has a solid black bar i/40 of the page wide, so a mixed-up page is seen at once
+async function bars(n) {
+  const d = await PDFDocument.create();
+  for (let i = 1; i <= n; i++) {
+    const b = new Uint8Array(50 * 560).fill(255); for (let y = 100; y < 460; y++) for (let x = 0; x < 10 * i; x++) b[y * 50 + (x >> 3)] &= ~(0x80 >> (x & 7));
+    const p = d.addPage([200, 280]), im = p.node.newXObject('Im', d.context.register(d.context.stream(b, { Type: 'XObject', Subtype: 'Image', Width: 400, Height: 560, ColorSpace: 'DeviceGray', BitsPerComponent: 1 })));
+    p.pushOperators(pushGraphicsState(), concatTransformationMatrix(200, 0, 0, 280, 0, 0), drawObject(im), popGraphicsState());
+  }
+  return { name: 'bars.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await d.save()) };
 }
 const SETS = [
   [['g4.tif', 'stamp.tif'], 'auto', {}], [['skew.tif', 'lid.tif'], 'png', { 'e-deskew': 1, 'e-crop': 1 }],
@@ -95,6 +105,19 @@ export async function run() {
     ok(t + 'no JS errors', a.w.errs.length === 0, a.w.errs.join(' | '));
     ok(t + 'no external requests', a.w.ext.length === 0, a.w.ext.join(' '));
     await a.ctx.close();
+
+    // pages of a PDF must not get each other's pictures; solid black must stay solid in black and white
+    const q = await open(), pdf40 = await bars(40), wrong = []; let holes = 0;
+    for (let k = 0; k < 3; k++) for (const f of await split(q.p, pdf40, k ? 'jpg' : 'png')) {
+      const n = +/page(\d+)/.exec(f.name)[1], [bar, solid] = await q.p.evaluate(async (b64) => {
+        const m = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))])), c = document.createElement('canvas'); c.width = m.width; c.height = m.height;
+        const x = c.getContext('2d'); x.drawImage(m, 0, 0); const d = x.getImageData(0, m.height >> 1, m.width, 1).data; let last = -1, dark = 0; for (let i = 0; i < m.width; i++) if (d[i * 4] < 128) { last = i; dark++; }
+        return [Math.round((last + 1) / m.width * 40), dark === last + 1];
+      }, f.bytes.toString('base64'));
+      if (bar !== n) wrong.push(n + '→' + bar); if (!solid) holes++;
+    }
+    ok(t + 'PDF pages are not mixed up (3 × 40)', wrong.length === 0, wrong.join(' ')); ok(t + 'solid black stays solid', holes === 0, holes);
+    await q.ctx.close();
 
     // the same pixels with threads and without them
     const out = [];
