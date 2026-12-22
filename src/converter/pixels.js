@@ -40,7 +40,8 @@ function enhance(cv,e,forceBW){
     let blk=null;isBW=bw;
     if(bw){
       const h=new Float64Array(256);for(let i=0;i<N;i++)h[g[i]]++;
-      blk=adaptive(g,W,H,Math.min(otsu(h,N)*0.6,80));
+      /* не нижче 40: інакше на чисто чорно-білій сторінці великі чорні ділянки стають порожнистими */
+      blk=adaptive(g,W,H,Math.max(40,Math.min(otsu(h,N)*0.6,80)));
       let dark=0;for(let i=0;i<N;i++)dark+=blk[i];
       if(dark>N*0.45&&!forceBW)isBW=false; /* схоже на фото — лишаємо відтінки сірого */
     }

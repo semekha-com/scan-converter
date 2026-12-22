@@ -639,12 +639,18 @@ async function makeSrc(f){
 }
 function freeSrc(s){if(s.doc)s.doc.destroy();s.buf=null;s.ifds=null;}
 function fitA4(w,h){const L=w>=h;const [W,H]=L?[A4[1],A4[0]]:A4;const k=Math.min(W/w,H/h);return [w*k,h*k];}
+/* сторінки PDF малюються строго по одній: у WebKit (Safari) одночасне малювання підставляє картинку сусідньої сторінки */
+let drawQ=Promise.resolve();
+function inTurn(fn){const r=drawQ.then(fn);drawQ=r.catch(()=>{});return r;}
+async function drawPdf(doc,idx,dpi){return inTurn(async()=>{
+  const pg=await doc.getPage(idx+1),v1=pg.getViewport({scale:1}),vp=pg.getViewport({scale:dpi/72});
+  const [cv,c]=canvas(Math.max(1,Math.round(vp.width)),Math.max(1,Math.round(vp.height)));
+  await pg.render({canvasContext:c,viewport:vp,background:'#fff'}).promise;pg.cleanup();return{cv,pw:v1.width,ph:v1.height};
+});}
 async function renderItem(it,dpi){
   const s=it.src;let cv,pw,ph;
   if(s.kind==='pdf'){
-    const pg=await s.doc.getPage(it.idx+1),v1=pg.getViewport({scale:1}),vp=pg.getViewport({scale:dpi/72});
-    let c;[cv,c]=canvas(Math.max(1,Math.round(vp.width)),Math.max(1,Math.round(vp.height)));
-    await pg.render({canvasContext:c,viewport:vp,background:'#fff'}).promise;pg.cleanup();pw=v1.width;ph=v1.height;
+    ({cv,pw,ph}=await drawPdf(s.doc,it.idx,dpi));
   }else if(s.kind==='tif'){
     const d=s.ifds[it.idx],src=tiffDpi(d);
     const DW=+d.t256[0],DH=+d.t257[0];
@@ -701,7 +707,8 @@ function enhance(cv,e,forceBW){
     let blk=null;isBW=bw;
     if(bw){
       const h=new Float64Array(256);for(let i=0;i<N;i++)h[g[i]]++;
-      blk=adaptive(g,W,H,Math.min(otsu(h,N)*0.6,80));
+      /* не нижче 40: інакше на чисто чорно-білій сторінці великі чорні ділянки стають порожнистими */
+      blk=adaptive(g,W,H,Math.max(40,Math.min(otsu(h,N)*0.6,80)));
       let dark=0;for(let i=0;i<N;i++)dark+=blk[i];
       if(dark>N*0.45&&!forceBW)isBW=false; /* схоже на фото — лишаємо відтінки сірого */
     }
@@ -1199,7 +1206,8 @@ function enhance(cv,e,forceBW){
     let blk=null;isBW=bw;
     if(bw){
       const h=new Float64Array(256);for(let i=0;i<N;i++)h[g[i]]++;
-      blk=adaptive(g,W,H,Math.min(otsu(h,N)*0.6,80));
+      /* не нижче 40: інакше на чисто чорно-білій сторінці великі чорні ділянки стають порожнистими */
+      blk=adaptive(g,W,H,Math.max(40,Math.min(otsu(h,N)*0.6,80)));
       let dark=0;for(let i=0;i<N;i++)dark+=blk[i];
       if(dark>N*0.45&&!forceBW)isBW=false; /* схоже на фото — лишаємо відтінки сірого */
     }
@@ -1435,12 +1443,18 @@ async function makeSrc(f){
 }
 function freeSrc(s){if(s.doc)s.doc.destroy();s.buf=null;s.ifds=null;}
 function fitA4(w,h){const L=w>=h;const [W,H]=L?[A4[1],A4[0]]:A4;const k=Math.min(W/w,H/h);return [w*k,h*k];}
+/* сторінки PDF малюються строго по одній: у WebKit (Safari) одночасне малювання підставляє картинку сусідньої сторінки */
+let drawQ=Promise.resolve();
+function inTurn(fn){const r=drawQ.then(fn);drawQ=r.catch(()=>{});return r;}
+async function drawPdf(doc,idx,dpi){return inTurn(async()=>{
+  const pg=await doc.getPage(idx+1),v1=pg.getViewport({scale:1}),vp=pg.getViewport({scale:dpi/72});
+  const [cv,c]=canvas(Math.max(1,Math.round(vp.width)),Math.max(1,Math.round(vp.height)));
+  await pg.render({canvasContext:c,viewport:vp,background:'#fff'}).promise;pg.cleanup();return{cv,pw:v1.width,ph:v1.height};
+});}
 async function renderItem(it,dpi){
   const s=it.src;let cv,pw,ph;
   if(s.kind==='pdf'){
-    const pg=await s.doc.getPage(it.idx+1),v1=pg.getViewport({scale:1}),vp=pg.getViewport({scale:dpi/72});
-    let c;[cv,c]=canvas(Math.max(1,Math.round(vp.width)),Math.max(1,Math.round(vp.height)));
-    await pg.render({canvasContext:c,viewport:vp,background:'#fff'}).promise;pg.cleanup();pw=v1.width;ph=v1.height;
+    ({cv,pw,ph}=await drawPdf(s.doc,it.idx,dpi));
   }else if(s.kind==='tif'){
     const d=s.ifds[it.idx],src=tiffDpi(d);
     const DW=+d.t256[0],DH=+d.t257[0];
@@ -1664,11 +1678,8 @@ async function convert(file,kind,dpi,q,need,onPage,stop,fmt,v){
     const one=async i=>{
       try{
         const a={dpi,q,e,fmt:fmt||'jpg',want};want=false;
-        if(doc){
-          const pg=await doc.getPage(i+1),vp=pg.getViewport({scale:dpi/72});
-          const [cv,cx]=canvas(Math.round(vp.width),Math.round(vp.height));
-          await pg.render({canvasContext:cx,viewport:vp,background:'#fff'}).promise;pg.cleanup();a.cv=cv;
-        }else{a.src=src;a.idx=i;}
+        if(doc)a.cv=(await drawPdf(doc,i,dpi)).cv;
+        else{a.src=src;a.idx=i;}
         return{i,r:await engine('split',a)};
       }catch(x){return{i,msg:x&&x.message||String(x)};}
     };

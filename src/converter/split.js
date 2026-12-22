@@ -10,11 +10,8 @@ async function convert(file,kind,dpi,q,need,onPage,stop,fmt,v){
     const one=async i=>{
       try{
         const a={dpi,q,e,fmt:fmt||'jpg',want};want=false;
-        if(doc){
-          const pg=await doc.getPage(i+1),vp=pg.getViewport({scale:dpi/72});
-          const [cv,cx]=canvas(Math.round(vp.width),Math.round(vp.height));
-          await pg.render({canvasContext:cx,viewport:vp,background:'#fff'}).promise;pg.cleanup();a.cv=cv;
-        }else{a.src=src;a.idx=i;}
+        if(doc)a.cv=(await drawPdf(doc,i,dpi)).cv;
+        else{a.src=src;a.idx=i;}
         return{i,r:await engine('split',a)};
       }catch(x){return{i,msg:x&&x.message||String(x)};}
     };
