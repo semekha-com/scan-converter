@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   Semekha Scan Converter — зображення та PDF в обидва боки
-  Версія 1.8 · реліз 22.12.2026
+  Версія 1.9 · реліз 22.12.2026
 
   Copyright 2026 Oleksandr Semekha
   Розроблено за допомогою штучного інтелекту (Claude, Anthropic).
@@ -108,12 +108,14 @@
 </div></details>
 
 <details class="grp" id="b-src-pdf" open><summary>Що збирати в PDF <span id="b-src-pdf-s"></span></summary><div class="f">
-<label class="ck"><input type="checkbox" id="s-src-jpg" checked> JPEG (.jpg, .jpeg)</label>
+<div id="f-src"><label class="ck"><input type="checkbox" id="s-src-jpg" checked> JPEG (.jpg, .jpeg)</label>
 <label class="ck"><input type="checkbox" id="s-src-png" checked> PNG</label>
-<label class="ck"><input type="checkbox" id="s-src-tif" checked> TIFF (.tif, .tiff)</label>
+<label class="ck"><input type="checkbox" id="s-src-tif" checked> TIFF (.tif, .tiff)</label></div>
 <label class="fl">Як групувати
-<select id="s-group"><option value="folder">Уся папка → один PDF</option><option value="file">Кожен файл → окремий PDF</option></select></label>
-<label class="ck"><input type="checkbox" id="s-own" checked><span>Пропускати сторінки, нарізані цією програмою<small>За шаблоном назви, напр. «…_page1.jpg». Чужі PDF не перезаписуються.</small></span></label>
+<select id="s-group"><option value="folder">Уся папка → один PDF</option><option value="file">Кожен файл → окремий PDF</option><option value="pack">Пачки з аркушами QR → документи</option></select></label>
+<p class="hint" id="f-pack">Кожен PDF або TIFF з аркушами QR ділиться на документи у власну підпапку. Файли без аркушів і оригінали не змінюються.</p>
+<label class="ck" id="f-own"><input type="checkbox" id="s-own" checked><span>Пропускати сторінки, нарізані цією програмою<small>За шаблоном назви, напр. «…_page1.jpg». Чужі PDF не перезаписуються.</small></span></label>
+<label class="ck"><input type="checkbox" id="s-turn"><span>Повертати перевернуті сторінки рівно<small>За напрямом тексту; якщо програма не певна, сторінка лишається як є. Перевірте результат.</small></span></label>
 </div></details>
 
 <details class="grp" id="b-scan" open><summary>Обхід папок <span id="b-scan-s"></span></summary><div class="f">
@@ -136,15 +138,16 @@
 <label class="fl">Назва PDF<input type="text" id="p-name" value="документ" spellcheck="false"></label>
 <label class="fl">Розділити
 <select id="p-split"><option value="none">Не ділити — один PDF</option><option value="n">По N сторінок</option><option value="each">Кожна сторінка окремо</option><option value="src">За вихідними файлами</option><option value="mb">Частинами до X МБ</option><option value="qr">За аркушами з QR</option></select></label>
-<div id="f-qr">
+<label class="fl" id="f-n">Сторінок у частині<input type="number" id="p-n" min="1" max="999" value="10"></label>
+<label class="fl" id="f-smb">Не більше МБ на частину<input type="number" id="p-smb" min="0.1" max="500" step="0.1" value="5"><small>Якість не змінюється.</small></label>
+<p class="hint" id="splitHint">Кілька частин — одним ZIP.</p>
+</div></details>
+
+<details class="grp" id="b-qr"><summary>Аркуші з QR <span></span></summary><div class="f">
 <p class="hint">Надрукуйте аркуші, покладіть по одному перед кожним документом і проскануйте всю пачку разом. Кожен документ стане окремим PDF з назвою з аркуша.</p>
 <label class="fl">Назви документів, по одній у рядку<textarea id="qrNames" rows="4" maxlength="30000" spellcheck="false"></textarea><small>Порожньо — один аркуш без назви: його можна копіювати.</small></label>
 <div class="btns"><button type="button" id="qrMake">Створити аркуші (PDF)</button></div>
 <p class="hint" id="qrMsg" role="status" aria-live="polite"></p>
-</div>
-<label class="fl" id="f-n">Сторінок у частині<input type="number" id="p-n" min="1" max="999" value="10"></label>
-<label class="fl" id="f-smb">Не більше МБ на частину<input type="number" id="p-smb" min="0.1" max="500" step="0.1" value="5"><small>Якість не змінюється.</small></label>
-<p class="hint" id="splitHint">Кілька частин — одним ZIP.</p>
 </div></details>
 
 <details class="grp" id="b-pdf" open><summary>Стиснення PDF <span id="b-pdf-s"></span></summary><div class="f">
@@ -260,7 +263,7 @@ td.p small{display:block;color:var(--mute)}
 td.n{text-align:right;white-space:nowrap}
 .st-new,.st-partial,.st-changed,.st-redo{color:var(--acc-t)}
 .st-done,.st-ok{color:var(--ok)}
-.st-pair,.st-stop,.st-exists{color:var(--warn)}
+.st-pair,.st-stop,.st-exists,.st-plain{color:var(--warn)}
 .st-err{color:var(--bad)}
 .tbl{border:1px solid var(--line);border-radius:10px;max-height:62vh;overflow:auto}
 .tbl table{font-size:13px}
@@ -307,7 +310,7 @@ body.dragging,body.dragging .th{cursor:grabbing;user-select:none;-webkit-user-se
 #ptools,#pfound{margin-bottom:10px;flex-wrap:wrap}.ptool{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:12px;margin-bottom:12px;max-width:560px}.ptool p{margin:0 0 8px}
 .pc .cap{font-size:11px;color:var(--mute);padding:5px 7px 0;overflow-wrap:anywhere;line-height:1.3;margin:0}
 .pc .pk{margin:0;padding:3px 7px;font-size:11px;font-weight:600;color:var(--acc);border-bottom:1px solid var(--line);overflow-wrap:anywhere}.pc .bt .cut{grid-column:1/-1}
-#f-qr textarea{width:100%;font:inherit;padding:7px 9px;border:1px solid var(--ctrl);border-radius:7px;background:var(--card);color:var(--ink);resize:vertical}
+#b-qr textarea{width:100%;font:inherit;padding:7px 9px;border:1px solid var(--ctrl);border-radius:7px;background:var(--card);color:var(--ink);resize:vertical}
 .pc .bt{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:5px}
 .pc .bt button{min-height:32px;padding:0;font-size:15px;justify-content:center}
 </style>
@@ -387,11 +390,12 @@ kbd{font:12px "IBM Plex Sans",system-ui;border:1px solid var(--line);border-bott
 <div class="feat">
 <div><h3>Розбити на сторінки</h3><ul><li>TIFF і PDF → JPEG або PNG, кожна сторінка окремо</li><li>Формат «Авто»: ч/б сторінки в PNG (у 8 разів менше), фото в JPEG</li><li>Роздільність 150 / 200 / 300 dpi</li><li>Шаблон назв: {назва}, {N}, {дата}, {папка}</li></ul></div>
 <div><h3>Цілі папки</h3><ul><li>Обхід підпапок, список винятків</li><li>Без дублів: готове пропускається, неповне доробляється, змінене переробляється</li><li>Пари TIFF + PDF з однаковою назвою не дублюються</li><li>Автоповтор кожні 5–60 хв, поки програма відкрита</li><li>Звіт Excel із розмірами «було → стало»</li></ul></div>
-<div><h3>Зібрати PDF</h3><ul><li>PDF, JPEG, PNG, TIFF → один PDF; порядок, поворот, видалення сторінок</li><li>Двосторонній скан парами; пошук порожніх і перевернутих сторінок; скасування змін</li><li>Без втрат, задана якість або «не більше X МБ» з прогнозом розміру</li><li>Ч/б сторінки — 1-бітні, у рази менші</li><li>Розділення: по N сторінок, кожна окремо, за файлами, частинами до X МБ</li><li>Поділ пачки за аркушами-розділювачами з QR і друк таких аркушів</li><li>Ціла папка → PDF; чужі PDF не перезаписуються</li></ul></div>
+<div><h3>Зібрати PDF</h3><ul><li>PDF, JPEG, PNG, TIFF → один PDF; порядок, поворот, видалення сторінок</li><li>Двосторонній скан парами; пошук порожніх і перевернутих сторінок; скасування змін</li><li>Без втрат, задана якість або «не більше X МБ» з прогнозом розміру</li><li>Ч/б сторінки — 1-бітні, у рази менші</li><li>Розділення: по N сторінок, кожна окремо, за файлами, частинами до X МБ</li><li>Поділ пачки за аркушами-розділювачами з QR і друк таких аркушів</li><li>Ціла папка → PDF; чужі PDF не перезаписуються</li><li>Ціла папка пачок з аркушами QR → документи в підпапках</li></ul></div>
 <div><h3>Покращення зображення</h3><ul><li>Вирівнювання перекосу й обрізання фону</li><li>Автопокращення, яскравість, контраст, різкість</li><li>Відбілення фону, сірий і чорно-білий режим</li><li>Перегляд «Було / Стане»</li></ul></div>
 <div><h3>Сервіс</h3><ul><li>Історія роботи й експорт в Excel</li><li>Налаштування запам'ятовуються; файл налаштувань для колег</li><li>Працює без інтернету, файли нікуди не надсилаються</li><li>Українська та англійська мова інтерфейсу</li></ul></div>
 </div></div>
 <div class="card"><h2>Що нового</h2><ul class="log">
+<li><b>1.9</b> — поділ пачок за аркушами з QR у цілій папці, також з автоповтором; повертання перевернутих сторінок під час збирання папки в PDF.</li>
 <li><b>1.8</b> — поділ пачки за аркушами з QR: надрукуйте аркуші з назвами, проскануйте все разом, кожен документ стане окремим PDF.</li>
 <li><b>1.7</b> — сторінки PDF перетягуються мишею або пальцем; скасування кожної зміни; двосторонній скан складається парами; пошук порожніх і перевернутих сторінок.</li>
 <li><b>1.6</b> — обробка у фоні: сторінка не зависає навіть на сотнях аркушів і працює у прихованій вкладці; звірка сторінок після кожного запуску; одна пошкоджена сторінка не зупиняє решту файлу.</li>
@@ -479,6 +483,7 @@ kbd{font:12px "IBM Plex Sans",system-ui;border:1px solid var(--line);border-bott
 /* ================= PDF: кодування, складання ================= */
 /*@file converter/pdf.js*/
 /*@file converter/folder.js*/
+/*@file converter/packs-dir.js*/
 /*@file converter/split-files.js*/
 /*@file converter/pdf-files.js*/
 /*@file converter/pages-ui.js*/

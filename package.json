@@ -1,6 +1,6 @@
 {
   "name": "scan-converter",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Offline, in-browser converter for scanned documents: split multi-page TIFF/PDF into JPEG/PNG pages and merge images into size-limited PDFs. Single HTML file.",
   "license": "Apache-2.0",
   "author": "Oleksandr Semekha",

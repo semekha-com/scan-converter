@@ -72,21 +72,21 @@ function walkList(s){
   return [...map.values()];
 }
 const dirName=d=>d.rel?d.rel.split('/').pop():rootName;
-const LABELS={uk:{new:'Новий',partial:'Неповний',changed:'Змінено після конвертації',redo:'Буде перезаписано',done:'Уже зроблено',pair:'Дубль',exists:'PDF уже є',ok:'Готово',err:'Помилка',stop:'Зупинено'},
-  en:{new:'New',partial:'Incomplete',changed:'Changed after conversion',redo:'Will be overwritten',done:'Already done',pair:'Duplicate',exists:'PDF already exists',ok:'Done',err:'Error',stop:'Stopped'}};
-const TODO=new Set(['new','partial','changed','redo']),SKIP=new Set(['done','pair','exists']);
+const LABELS={uk:{new:'Новий',partial:'Неповний',changed:'Змінено після конвертації',redo:'Буде перезаписано',done:'Уже зроблено',pair:'Дубль',exists:'PDF уже є',plain:'Без аркушів QR',ok:'Готово',err:'Помилка',stop:'Зупинено'},
+  en:{new:'New',partial:'Incomplete',changed:'Changed after conversion',redo:'Will be overwritten',done:'Already done',pair:'Duplicate',exists:'PDF already exists',plain:'No QR sheets',ok:'Done',err:'Error',stop:'Stopped'}};
+const TODO=new Set(['new','partial','changed','redo']),SKIP=new Set(['done','pair','exists','plain']);
 $('find').onclick=async()=>{
   if(busy)return;busy=true;lock(true);$('res').hidden=false;
   const s=S(),a=act();items=[];items.act=a;stopFlag=false;bar(0);flt='all';
   if(a==='pdf')s.sub='';
   try{
     if(a==='jpg'&&!s.tif&&!s.pdf)throw new Error(T('оберіть хоча б один формат на панелі «Що шукати»','choose at least one format in the “What to look for” panel'));
-    if(a==='pdf'&&!s.srcJpg&&!s.srcPng&&!s.srcTif)throw new Error(T('оберіть хоча б один формат на панелі «Що збирати в PDF»','choose at least one format in the “What to merge into PDF” panel'));
+    if(a==='pdf'&&s.group!=='pack'&&!s.srcJpg&&!s.srcPng&&!s.srcTif)throw new Error(T('оберіть хоча б один формат на панелі «Що збирати в PDF»','choose at least one format in the “What to merge into PDF” panel'));
     const dirs=rootH?await walkDirect(s):walkList(s);
-    if(a==='jpg')await findJpg(dirs,s);else await findPdf(dirs,s);
+    if(a==='jpg')await findJpg(dirs,s);else if(s.group==='pack')await findPacks(dirs,s);else await findPdf(dirs,s);
     bar(0);
     const t=items.filter(i=>TODO.has(i.state)).length;
-    msg(items.length?(t?T('Знайдено. Натисніть «'+$('convL').textContent+'», щоб обробити: '+t+'.','Found. Click “'+$('convL').textContent+'” to process: '+t+'.'):T('Усе вже зроблено — роботи немає.','Everything is already done — nothing to do.')):(a==='jpg'?T('TIFF або PDF не знайдено.','No TIFF or PDF files found.'):T('Зображень не знайдено.','No images found.')));
+    msg(items.length?(t?T('Знайдено. Натисніть «'+$('convL').textContent+'», щоб обробити: '+t+'.','Found. Click “'+$('convL').textContent+'” to process: '+t+'.'):T('Усе вже зроблено — роботи немає.','Everything is already done — nothing to do.')):(a==='jpg'?T('TIFF або PDF не знайдено.','No TIFF or PDF files found.'):s.group==='pack'?T('Нових PDF або TIFF не знайдено. Документи, створені цією програмою, пропускаються.','No new PDF or TIFF files found. Documents made by this app are skipped.'):T('Зображень не знайдено.','No images found.')));
     clearPreview();{const f=items.find(i=>!SKIP.has(i.state));if(f)try{const fe=a==='jpg'?f:f.files[0],file=await fe.get(),k=kindOf(fe.name);if(k==='img'){const b=await createImageBitmap(file);const [c,x]=canvas(b.width,b.height);x.drawImage(b,0,0);b.close();setPreview(c);}else await convert(file,k,60,0.5,i=>i===0,async()=>{},()=>false);}catch(e){}}
   }catch(e){msg(T('Помилка пошуку: ','Search error: ')+(e.message||e));}
   busy=false;lock(false);draw();
@@ -154,23 +154,28 @@ async function putBlob(dir,name,blob){
 $('conv').onclick=async()=>{
   if(busy)return;const todo=items.filter(i=>TODO.has(i.state));if(!todo.length)return;
   busy=true;stopFlag=false;lock(true);
-  const s=S(),a=items.act,zip=rootH?null:(await lib('jszip'),new JSZip());let made=0,bytes=0,inBytes=0,want=0,shown=0;const written=new Map();
+  const s=S(),a=items.act,zip=rootH?null:(await lib('jszip'),new JSZip());let made=0,bytes=0,inBytes=0,want=0,shown=0,plain=0;const written=new Map();
   for(let k=0;k<todo.length;k++){
     const it=todo[k];if(stopFlag){it.state='stop';continue;}
     msg((a==='pdf'?T('Створюю ','Creating '):T('Конвертую ','Converting '))+(k+1)+T(' з ',' of ')+todo.length+': '+path(it));bar(k/todo.length);
     try{
-      if(a==='pdf'){
+      if(it.pack){
+        const r=await doPack(it,zip,(t,f)=>{bar((k+f)/todo.length);msg(T('Ділю пачку ','Splitting pack ')+(k+1)+T(' з ',' of ')+todo.length+': '+path(it)+t);});
+        made+=r.docs;bytes+=r.bytes;if(r.docs)inBytes+=it.inB;else plain++;
+      }else if(a==='pdf'){
         const srcs=[];let r,list;
         try{
         for(const f of it.files)srcs.push(await addSrc(await f.get()));
         it.inB=srcs.reduce((x,sr)=>x+sr.size,0);inBytes+=it.inB;
         list=[];srcs.forEach(sr=>{for(let i=0;i<sr.n;i++)list.push({src:sr,idx:i,rot:0});});
+        const tn=await turnUpright(list,i=>msg(T('Перевіряю поворот: ','Checking rotation: ')+path(it)+T(' — сторінка ',' — page ')+i+T(' з ',' of ')+list.length));
+        it.tn=tn?T(' · повернуто сторінок: ',' · pages turned: ')+tn:'';
         r=await makePdf(list,stem(it.name),i=>{bar((k+(i+1)/list.length)/todo.length);msg(T('Створюю ','Creating ')+(k+1)+T(' з ',' of ')+todo.length+': '+path(it)+T(' — сторінка ',' — page ')+(i+1)+T(' з ',' of ')+list.length);},()=>stopFlag);
         }finally{srcs.forEach(dropSrc);}
         const blob=new Blob([r.bytes],{type:'application/pdf'});
         if(rootH)await putBlob(it.dir.h,it.name,blob);
         else zip.file((it.rel?it.rel+'/':'')+it.name,blob);
-        it.pages=list.length;it.state='ok';it.note=kb(it.inB)+' → '+kb(r.bytes.length)+' · '+r.info;it.outB=r.bytes.length;made++;bytes+=r.bytes.length;
+        it.pages=list.length;it.state='ok';it.note=kb(it.inB)+' → '+kb(r.bytes.length)+' · '+r.info+it.tn;it.outB=r.bytes.length;made++;bytes+=r.bytes.length;
       }else{
         const file=await it.get(),only=it.state==='partial'?it.have:null;
         it.inB=file.size;inBytes+=file.size;it.outB=0;
@@ -199,7 +204,7 @@ $('conv').onclick=async()=>{
   bar(1);draw();
   const er=items.filter(i=>i.state==='err').length,unit=a==='pdf'?'PDF':({jpg:'JPEG',png:'PNG',auto:'JPEG/PNG'})[s.fmt];
   const ba=made?T(' Оригінали ',' Originals ')+kb(inBytes)+T(' → результат ',' → result ')+kb(bytes)+' ('+(bytes<=inBytes?'−'+Math.round(100-bytes/inBytes*100)+'%':'+'+Math.round(bytes/inBytes*100-100)+'%')+').':'';
-  let fin=(stopFlag?T('Зупинено. ','Stopped. '):T('Готово: ','Done: '))+T('створено ','created ')+made+' '+unit+'.'+(a==='jpg'&&want?T(' Звірка: сторінок '+made+' з '+want+'.',' Checked: '+made+' of '+want+' pages.'):'')+ba+(er?T(' Помилок: ',' Errors: ')+er+T(' — див. таблицю.',' — see the table.'):'')+(stopFlag?T(' Наступний пошук продовжить з того ж місця.',' The next search continues from the same place.'):'');
+  let fin=(stopFlag?T('Зупинено. ','Stopped. '):T('Готово: ','Done: '))+T('створено ','created ')+made+' '+unit+'.'+(a==='jpg'&&want?T(' Звірка: сторінок '+made+' з '+want+'.',' Checked: '+made+' of '+want+' pages.'):'')+ba+(er?T(' Помилок: ',' Errors: ')+er+T(' — див. таблицю.',' — see the table.'):'')+(plain?T(' Без аркушів QR, не змінено: ',' No QR sheets, left as is: ')+plain+'.':'')+(stopFlag?T(' Наступний пошук продовжить з того ж місця.',' The next search continues from the same place.'):'');
   if(zip&&made){
     msg(T('Збираю ZIP-архів…','Building the ZIP archive…'));
     const ok=await save((a==='pdf'?'pdf_':T('сторінки_','pages_'))+rootName+'.zip',await zip.generateAsync({type:'blob'}));
@@ -267,7 +272,7 @@ function draw(){
   $('sum').innerHTML=chips.map(([f,l,v])=>'<button type="button" data-f="'+f+'" aria-pressed="'+(flt===f)+'">'+l+': <b>'+v+'</b></button>').join('');
   const list=items.filter(i=>flt==='all'||(flt==='todo'&&TODO.has(i.state))||(flt==='skip'&&SKIP.has(i.state))||(flt===i.state));
   const max=1000;
-  $('rows').innerHTML=list.slice(0,max).map(i=>'<tr><td class="p">'+esc(path(i))+(i.pdf&&i.files.length===1?'<small>← '+esc(i.files[0].name)+'</small>':'')+'</td><td class="n">'+(i.pages??'—')+'</td><td class="st-'+i.state+'">'+LABELS[lang][i.state]+(i.note?' · '+esc(i.note):'')+'</td></tr>').join('');
+  $('rows').innerHTML=list.slice(0,max).map(i=>'<tr><td class="p">'+esc(path(i))+(i.pdf&&!i.pack&&i.files.length===1?'<small>← '+esc(i.files[0].name)+'</small>':'')+'</td><td class="n">'+(i.pages??'—')+'</td><td class="st-'+i.state+'">'+LABELS[lang][i.state]+(i.note?' · '+esc(i.note):'')+'</td></tr>').join('');
   $('more').hidden=list.length<=max;$('more').textContent=T('Показано перші '+max+' з '+list.length+'. Повний список — у звіті Excel.','Showing the first '+max+' of '+list.length+'. The full list is in the Excel report.');
   if(!busy)lock(false);
 }
