@@ -55,6 +55,7 @@ The interface is in English and Ukrainian — switch it in the sidebar or in *Se
 - **Without AI:** the browser can read printed Ukrainian text itself (Tesseract and rules): no key, no cost, no requests. On 96 generated documents the type and number were right in all, wrong values appeared only in names (6 of 96), some dates, codes and totals were left empty. Real scans have not been measured. Table rows, custom fields and handwriting are not read this way.
 - **Checking:** the scan next to the fields, the place each value came from, zoom, keyboard only if you like. Table rows (goods and services) are optional.
 - **Packs:** one scan with several documents is split by hand, evenly, at blank pages or where the model suggests. PDF pages are copied without loss.
+- **Searchable PDF:** scans can be saved with an invisible text layer to search and copy; recognised in the browser, printed Ukrainian text, about one or two seconds per page. Signed and protected PDFs stay as they are.
 - **Items:** load your list (.xlsx, CSV); choose your item for a supplier's name once, and it is remembered for that supplier. Similar items are offered, never filled in silently. Matching runs in the browser. Units are compared but not converted. Table rows are read only by a model or typed by hand.
 - **Counterparties:** the list fills itself from confirmed documents; one name per tax code, a default category, an “always check” rule.
 - **Accuracy:** your corrections against the model's answers, by field; the same documents can be read by another model to compare quality and price.

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- AI cabinet: files can be saved as PDF with searchable text (off by default). The browser recognises printed Ukrainian text and puts it invisibly over the scan; page images are not recompressed inside PDFs, and an ordinary JPEG is embedded as it is. Pages that already have text are skipped, signed and protected PDFs are left untouched and counted. The rotation set while checking is kept. Saving shows progress and can be stopped
 - AI cabinet, a separate trial page `ai.html`: reads document details with the user's own Anthropic key, checks them, names and sorts the files. Document list with filters and totals, work kept between visits, pack splitting, table rows, counterparties with rules, accuracy report with model comparison, export to Excel, CSV and JSON, exchange file for BAS Accounting 2.1 and BAS KUP 2.5 with a processing that creates unposted documents (`bas/`, not yet run in a real BAS). The converter itself still has no network access
 - AI cabinet: your own items in table rows. Load the list from Excel (.xlsx), CSV or text; choose your item for a supplier's name once, and after you confirm the document it is remembered for that supplier. Only a remembered or identical name is filled in; similar ones are offered. Sizes and quantities are compared, so 1.5 and 15 are different items. The list stays in the browser and is not sent to the model
 - The chosen item goes to the register, JSON and the BAS file (`rows[].item`); ScanConverterBAS accepts the code only together with the name

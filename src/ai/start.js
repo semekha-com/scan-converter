@@ -100,7 +100,7 @@ document.addEventListener('change',async e=>{
   else if(s.pc){const p=parties.find(x=>x.id===s.pc);p.check=t.checked;saveParty(p);}
   else if(t.id==='cmpM'){cmpM=t.value;draw();$('cmpM').focus();}
   else if(t.id==='store'){t.disabled=true;try{await setStore(t.checked);storeErr='';}catch(x){fail(x);}draw();if($('store'))$('store').focus();}
-  else if(s.s==='deskew'||s.s==='lines'){set[s.s]=t.checked;saveSet();}
+  else if(s.s==='deskew'||s.s==='lines'||s.s==='txt'){set[s.s]=t.checked;saveSet();if($('ex'))$('ex').innerHTML=nameInfo();}
   else if(s.s==='limit'){const v=+t.value;if(v>0&&v<=1000)set.limit=v;else t.value=set.limit;saveSet();}
   else if(s.s==='days'){set.days=+t.value;saveSet();}
   else if(s.s&&t.tagName==='SELECT'){set[s.s]=t.value;saveSet();}
