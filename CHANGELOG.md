@@ -2,8 +2,10 @@
 
 ## Unreleased
 - AI cabinet, a separate trial page `ai.html`: reads document details with the user's own Anthropic key, checks them, names and sorts the files. Document list with filters and totals, work kept between visits, pack splitting, table rows, counterparties with rules, accuracy report with model comparison, export to Excel, CSV and JSON, exchange file for BAS Accounting 2.1 and BAS KUP 2.5 with a processing that creates unposted documents (`bas/`, not yet run in a real BAS). The converter itself still has no network access
-
-## Unreleased
+- AI cabinet: your own items in table rows. Load the list from Excel (.xlsx), CSV or text; choose your item for a supplier's name once, and after you confirm the document it is remembered for that supplier. Only a remembered or identical name is filled in; similar ones are offered. Sizes and quantities are compared, so 1.5 and 15 are different items. The list stays in the browser and is not sent to the model
+- The chosen item goes to the register, JSON and the BAS file (`rows[].item`); ScanConverterBAS accepts the code only together with the name
+- AI cabinet: “Document in BAS” now follows a type typed by hand
+- AI cabinet: a second click made quickly after the first could still be missed while the toolbar was being redrawn
 - AI cabinet: reading without AI. The browser recognises printed Ukrainian text (Tesseract) and finds the type, number, date, counterparty, tax code, amounts and contract by rules. No key, no price, no requests. Values are taken as certain only when something else confirms them (check digit, net + VAT = total); the rest wait for a person. Table rows, your own fields and handwriting are not read this way. The page grew from 1.1 to 5.3 MB
 - AI cabinet: a document deleted while its pages were being prepared could leave its contents in the browser storage. Fixed; leftovers are removed at the next start
 - AI cabinet: files saved to a folder are checked for size after writing

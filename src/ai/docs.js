@@ -87,6 +87,7 @@ function check(d,L=links()){
   const k=dupKey(d),a=k&&L.dup.get(k);if(a&&a!==d)add('number','такий документ уже є: '+a.name,'same document already in the list: '+a.name);
   if(d.ai&&on.has('party')&&(v.party||v.code)){const p=findParty(v);if(!p)add('party','новий контрагент, звірте','new counterparty, please compare');else if(p.check)add('party','правило: завжди перевіряти','rule: always check');}
   for(const i of lineIssues(d))o.push({f:'lines',t:i.t,stop:false});
+  const no=noItem(d);if(no)add('lines','без вашої номенклатури рядків: '+no,'rows without your item: '+no);
   return o;
 }
 const stOf=(d,L)=>d.st!=='read'?d.st:d.out?'out':d.ok?'done':check(d,L).length?'review':'ready';
@@ -95,7 +96,7 @@ const isReady=s=>s==='ready'||s==='done';
 const money=n=>n.toLocaleString(T('uk-UA','en-GB'),{minimumFractionDigits:2,maximumFractionDigits:2});
 /* реквізити змінили — підтвердження й позначка «збережено» вже не дійсні */
 function touched(d){d.ok=false;d.out=0;saveDoc(d);}
-function approve(d){d.ok=true;d.out=0;learn(d);saveDoc(d);}
+function approve(d){d.ok=true;d.out=0;learn(d);learnItems(d);saveDoc(d);}
 
 /* ================= точність: відповіді моделей проти підтвердженого людиною ================= */
 const same=(f,a,b)=>MONEY.includes(f)&&!isNaN(num(a))&&!isNaN(num(b))?Math.abs(num(a)-num(b))<.005:norm(a)===norm(b);

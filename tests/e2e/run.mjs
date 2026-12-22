@@ -9,8 +9,8 @@ import { generate } from './gen.mjs';
 
 mkdirSync(join(OUT, 'shots'), { recursive: true });
 await generate();
-for (const name of ['basic', 'i18n', 'interface', 'ai', 'folder', 'scans', 'pages', 'sheets', 'packs']) {
-  if (process.env.BASE && ['folder', 'scans', 'pages', 'sheets', 'packs'].includes(name)) continue; // need their own local server
+for (const name of ['basic', 'i18n', 'interface', 'ai', 'items', 'folder', 'scans', 'pages', 'sheets', 'packs']) {
+  if (process.env.BASE && ['items', 'folder', 'scans', 'pages', 'sheets', 'packs'].includes(name)) continue; // need their own local server
   console.log('— ' + name);
   const n = results.length;
   try { await (await import('./' + name + '.mjs')).run(); }

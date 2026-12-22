@@ -2,6 +2,7 @@
 const VIEWS={
   docs:[()=>T('Документи','Documents'),()=>T('Модель читає реквізити, ви підтверджуєте сумнівне, файли отримують нові назви.','The model reads the details, you confirm anything doubtful, files get new names.')],
   parties:[()=>T('Контрагенти','Counterparties'),()=>T('Поповнюється сам, коли ви підтверджуєте документи. Назва звідси йде в назви файлів.','Fills itself as you confirm documents. The name given here goes into file names.')],
+  items:[()=>T('Номенклатура','Items'),()=>T('Ваш список товарів і назви, під якими їх пишуть постачальники.','Your list of items and the names suppliers use for them.')],
   quality:[()=>T('Точність','Accuracy'),()=>T('Відповіді моделі проти того, що ви підтвердили.','The model’s answers against what you confirmed.')],
   spend:[()=>T('Витрати','Spending'),()=>T('Орієнтовно, за цінами Anthropic. Точна сума — у вашому рахунку в них.','Approximate, at Anthropic’s prices. The exact amount is on your account with them.')],
   fields:[()=>T('Поля','Fields'),()=>T('Що саме читати з документів.','What to read from the documents.')],
@@ -29,7 +30,7 @@ function shell(){
   document.documentElement.lang=lang;document.title=T('Кабінет ШІ','AI cabinet')+' — Semekha Scan Converter';
   $('skip').textContent=T('Перейти до основного вмісту','Skip to main content');$('brandS').textContent=T('Кабінет ШІ','AI cabinet');
   $('side').setAttribute('aria-label',T('Меню програми','App menu'));$('nav').setAttribute('aria-label',T('Розділи','Sections'));
-  $('nav').innerHTML='<div class="nh">'+T('Робота','Work')+'</div>'+['docs','parties','quality','spend'].map(nav).join('')+'<div class="nh">'+T('Налаштування','Settings')+'</div>'+['fields','names','bas','connect'].map(nav).join('')+'<div class="nh">'+T('Інше','Other')+'</div><a href="index.html">'+T('← Конвертер без ШІ','← Converter without AI')+'</a>';
+  $('nav').innerHTML='<div class="nh">'+T('Робота','Work')+'</div>'+['docs','parties','items','quality','spend'].map(nav).join('')+'<div class="nh">'+T('Налаштування','Settings')+'</div>'+['fields','names','bas','connect'].map(nav).join('')+'<div class="nh">'+T('Інше','Other')+'</div><a href="index.html">'+T('← Конвертер без ШІ','← Converter without AI')+'</a>';
   $('meta').textContent=T('Сторінки документів надсилаються моделі лише після вашої згоди.','Document pages go to the model only after you agree.');
   document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lang===lang)));
   if(curView==='review'){$('vt').textContent=cur?cur.name:'';$('vd').textContent=T('Звірте поля зі сканом і підтвердьте.','Compare the fields with the scan and confirm.');}
@@ -40,14 +41,14 @@ function view(v,keepNote){if(v!=='split')closePack();if(v!=='review')dropImgs();
 function draw(){
   drawTb();
   if(curView==='docs')drawDocs();else if(curView==='review')drawReview();else if(curView==='split'){$('work').innerHTML=NOTE+'<div id="pack"></div>';drawPack();}
-  else{$('work').innerHTML=NOTE+({parties:vParties,quality:vQuality,fields:vFields,names:vNames,bas:vBas,spend:vSpend,connect:vConnect})[curView]();if(curView==='connect')drawUsage();}
+  else{$('work').innerHTML=NOTE+({parties:vParties,items:vItems,quality:vQuality,fields:vFields,names:vNames,bas:vBas,spend:vSpend,connect:vConnect})[curView]();if(curView==='connect')drawUsage();}
   drawNote();
 }
 /* часті зміни під час читання малюємо не частіше ніж 8 разів на секунду */
-let soonT=0,press=false;const soonSet=new Set();
+let soonT=0,press=false,upT=0;const soonSet=new Set();
 /* поки кнопку миші натиснуто, не перемальовуємо: замінена кнопка не отримала б клік */
-document.addEventListener('pointerdown',()=>{press=true;},true);
-for(const k of ['pointerup','pointercancel'])document.addEventListener(k,()=>{setTimeout(()=>{press=false;},0);},true);
+document.addEventListener('pointerdown',()=>{clearTimeout(upT);press=true;},true);
+for(const k of ['pointerup','pointercancel'])document.addEventListener(k,()=>{clearTimeout(upT);upT=setTimeout(()=>{press=false;},0);},true);
 window.addEventListener('blur',()=>{press=false;});
 const released=async()=>{while(press)await new Promise(r=>setTimeout(r,60));};
 function soon(d){soonSet.add(d);if(!soonT)soonT=setTimeout(soonDraw,120);}
@@ -62,7 +63,7 @@ const exportMenu=dis=>dis?'':menu(T('Вивантажити','Export'),btn('xlsx
 const stopBtn=()=>btn('stop',T('Зупинити','Stop')+(prog&&prog.of>1?' · '+prog.n+T(' з ',' of ')+prog.of:''),'dang',false,'Esc');
 const back=()=>btn('list',T('← До списку','← To the list'));
 function drawTb(){
-  const t=$('tb'),h=curView==='docs'?tbDocs():curView==='review'?tbReview():curView==='split'?tbSplit():curView==='parties'?tbParties():curView==='quality'&&running?stopBtn():'';
+  const t=$('tb'),h=curView==='docs'?tbDocs():curView==='review'?tbReview():curView==='split'?tbSplit():curView==='parties'?tbParties():curView==='items'?tbItems():curView==='quality'&&running?stopBtn():'';
   t.hidden=!h;if(t.querySelector('details[open]')||t.contains(document.activeElement)&&/INPUT|SELECT/.test(document.activeElement.tagName))return;
   keepFocus(t,()=>{t.innerHTML=h;});
 }
@@ -177,16 +178,17 @@ function drawInfo(){
   const d=cur;if(!d||!d.v||!$('oname'))return;const is=check(d),hide=i=>(d.ok||d.out)&&!i.stop;
   for(const x of fields()){const t=is.filter(i=>i.f===x.id&&!hide(i)).map(i=>i.t).join('; '),e=$('i-'+x.id);if(!e)continue;e.textContent=t;e.parentNode.querySelector('input').setAttribute('aria-invalid',String(!!t));}
   $('oname').innerHTML='<small>'+T('Нова назва','New name')+'</small>'+esc((outDir(d)?outDir(d)+'/':'')+outName(d));
+  if($('basK'))$('basK').options[0].textContent=T('За типом: ','By type: ')+BASK[basOf(d.v.type)]();
   const stop=is.some(i=>i.stop);$('okb').disabled=stop||d.ok;$('okb').textContent=d.ok?T('Підтверджено','Confirmed'):T('Підтвердити','Confirm');
   $('okh').textContent=stop?T('Виправте або зітріть дату, щоб підтвердити.','Correct or clear the date to confirm.'):'';
   const e=$('i-lines');if(e)e.textContent=is.filter(i=>i.f==='lines'&&!hide(i)).map(i=>i.t).join('; ');
 }
 function drawLines(){
   const d=cur,s=$('lines');if(!s)return;if(!d.v||!d.lines&&!set.lines){s.innerHTML='';return;}
-  const n=LNAME(),r=d.lines||[];
-  s.innerHTML='<h2>'+T('Рядки таблиці','Table rows')+' <span class="mute">'+r.length+'</span></h2><p class="iss" id="i-lines"></p>'+(r.length?'<div class="grid scr"><table><thead><tr><th class="k">№</th>'+LN.map(k=>'<th'+(k==='name'?' class="wd"':'')+'>'+n[k]+'</th>').join('')+'<th></th></tr></thead><tbody>'+
-    r.map((l,i)=>'<tr><td class="k">'+(i+1)+'</td>'+LN.map(k=>'<td><input type="text" data-l="'+i+'" data-k="'+k+'" value="'+esc(l[k]||'')+'" aria-label="'+n[k]+', '+T('рядок ','row ')+(i+1)+'" autocomplete="off" spellcheck="false"></td>').join('')+'<td><button type="button" data-ldel="'+i+'" aria-label="'+T('Прибрати рядок ','Remove row ')+(i+1)+'">×</button></td></tr>').join('')+'</tbody></table></div>':'')+'<div class="btns">'+btn('ladd',T('Додати рядок','Add a row'))+'</div>';
-  drawInfo();
+  const n=LNAME(),r=d.lines||[],own=hasItems();
+  s.innerHTML='<h2>'+T('Рядки таблиці','Table rows')+' <span class="mute">'+r.length+'</span></h2><p class="iss" id="i-lines"></p>'+(r.length?'<div class="grid scr"><table><thead><tr><th class="k">№</th>'+LN.map(k=>'<th'+(k==='name'?' class="wd"':'')+'>'+n[k]+'</th>').join('')+(own?'<th class="wi">'+T('Ваша номенклатура','Your item')+'</th>':'')+'<th></th></tr></thead><tbody>'+
+    r.map((l,i)=>'<tr><td class="k">'+(i+1)+'</td>'+LN.map(k=>'<td><input type="text" data-l="'+i+'" data-k="'+k+'" value="'+esc(l[k]||'')+'" aria-label="'+n[k]+', '+T('рядок ','row ')+(i+1)+'" autocomplete="off" spellcheck="false"></td>').join('')+(own?'<td class="ic" data-ic="'+i+'"></td>':'')+'<td><button type="button" data-ldel="'+i+'" aria-label="'+T('Прибрати рядок ','Remove row ')+(i+1)+'">×</button></td></tr>').join('')+'</tbody></table></div>':'')+'<div class="btns">'+btn('ladd',T('Додати рядок','Add a row'))+'</div>'+(r.length&&!own?'<p class="hint">'+T('Щоб рядки отримували ваші товари, завантажте список у розділі «Номенклатура».','To match rows with your items, load the list in “Items”.')+'</p>':'');
+  if(own)drawItemCells(true);drawInfo();
 }
 function next(){
   const L=links(),i=order.indexOf(cur&&cur.id),o=[...order.slice(i+1),...order.slice(0,Math.max(0,i))].map(id=>docs.find(d=>d.id===id)).filter(Boolean),d=o.find(x=>stOf(x,L)==='review')||docs.find(x=>x!==cur&&stOf(x,L)==='review');
