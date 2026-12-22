@@ -18,6 +18,10 @@ const OPS={
     const cv=a.id?(await renderItem({src:srcOf(a),idx:a.idx,rot:0},200)).cv:canvasOf(a),blank=isBlank(cv),up=blank?null:textTurn(cv);
     cv.width=cv.height=0;return{blank,up};
   },
+  async sheet(a){
+    await lib('jsqr');const cv=a.id?(await renderItem({src:srcOf(a),idx:a.idx,rot:0},150)).cv:canvasOf(a),qr=sheetName(cv),blank=qr===null&&isBlank(cv);
+    cv.width=cv.height=0;return{qr,blank};
+  },
   /* сторінка → окремий файл */
   async split(a){
     let cv,bil=false,odpi=a.dpi;

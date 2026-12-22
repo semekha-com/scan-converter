@@ -3,6 +3,11 @@
 ## Unreleased
 - AI cabinet, a separate trial page `ai.html`: reads document details with the user's own Anthropic key, checks them, names and sorts the files. Document list with filters and totals, work kept between visits, pack splitting, table rows, counterparties with rules, accuracy report with model comparison, export to Excel, CSV and JSON, exchange file for BAS Accounting 2.1 and BAS KUP 2.5 with a processing that creates unposted documents (`bas/`, not yet run in a real BAS). The converter itself still has no network access
 
+## 1.8 — 2026-12-22
+- Splitting a pack by separator sheets: print sheets with a QR code and a document name, put one before each document, scan everything at once and choose “By QR separator sheets”. Each document becomes a PDF named from its sheet, the sheets themselves are left out
+- The documents are shown before the PDF is made; ✂ under a page starts a document there or turns a sheet back into an ordinary page, and can be undone
+- The page check counts pages and sheets; sheets with no pages after them are reported. Other QR codes, such as those on invoices, do not split the pack
+
 ## 1.7 — 2026-12-22
 - PDF pages can be dragged into place with a mouse, or with a finger after a short hold; the arrow buttons stay
 - Undo and redo (buttons, `Ctrl+Z`, `Ctrl+Shift+Z`) for moving, rotating, deleting, sorting, adding files, pairing and the fixes below; clearing the list cannot be undone and still asks first

@@ -432,12 +432,18 @@ async function makeSrc(f){
 }
 function freeSrc(s){if(s.doc)s.doc.destroy();s.buf=null;s.ifds=null;}
 function fitA4(w,h){const L=w>=h;const [W,H]=L?[A4[1],A4[0]]:A4;const k=Math.min(W/w,H/h);return [w*k,h*k];}
+/* сторінки PDF малюються строго по одній: у WebKit (Safari) одночасне малювання підставляє картинку сусідньої сторінки */
+let drawQ=Promise.resolve();
+function inTurn(fn){const r=drawQ.then(fn);drawQ=r.catch(()=>{});return r;}
+async function drawPdf(doc,idx,dpi){return inTurn(async()=>{
+  const pg=await doc.getPage(idx+1),v1=pg.getViewport({scale:1}),vp=pg.getViewport({scale:dpi/72});
+  const [cv,c]=canvas(Math.max(1,Math.round(vp.width)),Math.max(1,Math.round(vp.height)));
+  await pg.render({canvasContext:c,viewport:vp,background:'#fff'}).promise;pg.cleanup();return{cv,pw:v1.width,ph:v1.height};
+});}
 async function renderItem(it,dpi){
   const s=it.src;let cv,pw,ph;
   if(s.kind==='pdf'){
-    const pg=await s.doc.getPage(it.idx+1),v1=pg.getViewport({scale:1}),vp=pg.getViewport({scale:dpi/72});
-    let c;[cv,c]=canvas(Math.max(1,Math.round(vp.width)),Math.max(1,Math.round(vp.height)));
-    await pg.render({canvasContext:c,viewport:vp,background:'#fff'}).promise;pg.cleanup();pw=v1.width;ph=v1.height;
+    ({cv,pw,ph}=await drawPdf(s.doc,it.idx,dpi));
   }else if(s.kind==='tif'){
     const d=s.ifds[it.idx],src=tiffDpi(d);
     const DW=+d.t256[0],DH=+d.t257[0];
@@ -1515,6 +1521,8 @@ This file embeds copies of the following third-party components:
   • JSZip 3.10.1        — MIT (chosen from MIT or GPLv3) — © Stuart Knightley et al.
   • PDF.js 3.11.174     — Apache 2.0 — © Mozilla Foundation
   • pdf-lib 1.17.1       — MIT        — © 2019 Andrew Dillon
+  • jsQR 1.4.0          — Apache 2.0 — © Cosmo Wolfe (index.html only)
+  • qrcode-generator 2.0.4 — MIT     — © 2009 Kazuhiko Arase (index.html only)
   • IBM Plex Sans 5.3.1  — SIL Open Font License 1.1 — © 2019 IBM Corp.
     (pdf-lib and JSZip include pako — MIT/zlib; pdf-lib includes tslib — © Microsoft, 0BSD/Apache 2.0)
 
@@ -1579,6 +1587,28 @@ MIT License
 
 Copyright (c) 2019 Andrew Dillon
 
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+qrcode-generator — Copyright (c) 2009 Kazuhiko Arase — MIT License
+The word 'QR Code' is a registered trademark of DENSO WAVE INCORPORATED.
+--------------------------------------------------------------------------------
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights
@@ -1695,7 +1725,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 --------------------------------------------------------------------------------
-Apache License 2.0 (scan-converter, PDF.js)
+Apache License 2.0 (scan-converter, PDF.js, jsQR)
 --------------------------------------------------------------------------------
 
                                  Apache License

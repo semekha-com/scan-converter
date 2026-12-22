@@ -1,7 +1,7 @@
 /* ================= сторінки PDF: скасування, перетягування, двосторонній скан, перевірка ================= */
 let pUndo=[],pRedo=[];
-const pSnap=()=>pItems.map(it=>[it,it.rot]);
-function pRestore(s){pItems=s.map(([it,r])=>{it.rot=r;return it;});}
+const pSnap=()=>pItems.map(it=>[it,it.rot,it.cut]);
+function pRestore(s){pItems=s.map(([it,r,c])=>{it.rot=r;it.cut=c;return it;});}
 /* кожна зміна списку йде через pChange: так її завжди можна скасувати */
 function pChange(fn){pUndo.push(pSnap());if(pUndo.length>200)pUndo.shift();pRedo=[];fn();}
 function pStep(from,to){
@@ -115,5 +115,5 @@ function pagesUI(){
   $('pundo').disabled=pBusy||!pUndo.length;$('predo').disabled=pBusy||!pRedo.length;
   $('pduplex').disabled=pBusy||n<2;$('pcheck').disabled=pBusy||!n;
   if(n<2&&!$('duplex').hidden){$('duplex').hidden=true;$('pduplex').setAttribute('aria-expanded','false');}
-  duplexUI();foundUI();
+  duplexUI();foundUI();packInfo();
 }

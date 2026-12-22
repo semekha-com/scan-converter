@@ -31,7 +31,8 @@ The interface is in English and Ukrainian — switch it in the sidebar or in *Se
 - Two-sided scans (all fronts, then all backs) are put in pairs; empty, sideways and upside-down pages are found and marked
 - Three compression modes: lossless merge, chosen quality, or **"no larger than X MB"** with a live size estimate
 - Black-and-white pages are stored as 1-bit images — a two-page scan takes ~70 KB instead of ~600 KB
-- Split the result: every N pages, one page per file, per source file, or into parts of at most X MB
+- Split the result: every N pages, one page per file, per source file, into parts of at most X MB, or by QR separator sheets
+- Prints QR separator sheets with document names: put one before each document, scan the whole pack, get one named PDF per document
 - Folder → PDF (one PDF per folder or per file); existing PDFs not created by the app are never overwritten
 
 **Image enhancement** (with before/after preview)
@@ -104,7 +105,7 @@ npm run build      # → index.html and ai.html (~1.1 MB each)
 
 ### Tests
 
-End-to-end tests run the built `index.html` in Chromium, Firefox and WebKit: both languages, splitting, merging, whole folders with direct writing, auto-repeat, difficult scans (`tests/e2e/fixtures`), 500 pages, dragging, undo and page checks, equal results with and without background threads, and a check that the page makes no external requests. The AI cabinet is tested against a stand-in for the model, without a key or real requests.
+End-to-end tests run the built `index.html` in Chromium, Firefox and WebKit: both languages, splitting, merging, whole folders with direct writing, auto-repeat, difficult scans (`tests/e2e/fixtures`), 500 pages, dragging, undo and page checks, splitting by QR sheets, equal results with and without background threads, and a check that the page makes no external requests. The AI cabinet is tested against a stand-in for the model, without a key or real requests.
 
 ```bash
 npm install
@@ -134,7 +135,7 @@ tests/bas/                tests of the BAS module (OneScript in Docker)
 
 ## Built with
 
-[PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0) · [pdf-lib](https://pdf-lib.js.org/) (MIT) · [UTIF.js](https://github.com/photopea/UTIF.js) (MIT) · [JSZip](https://stuk.github.io/jszip/) (MIT) · [IBM Plex Sans](https://github.com/IBM/plex) (SIL OFL 1.1). See [NOTICE](NOTICE).
+[PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0) · [pdf-lib](https://pdf-lib.js.org/) (MIT) · [UTIF.js](https://github.com/photopea/UTIF.js) (MIT) · [JSZip](https://stuk.github.io/jszip/) (MIT) · [jsQR](https://github.com/cozmo/jsQR) (Apache 2.0) · [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) · [IBM Plex Sans](https://github.com/IBM/plex) (SIL OFL 1.1). See [NOTICE](NOTICE).
 
 ## Author
 

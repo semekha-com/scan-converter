@@ -55,7 +55,7 @@ function sums(){
   $('b-src-pdf-s').textContent=g;
   $('b-scan-s').textContent=($('s-rec').checked?T('підпапки','subfolders'):T('без підпапок','no subfolders'))+' · '+($('s-ex-mode').value==='skip'?T('без повторів','skip finished'):T('перезапис','overwrite'));
   $('b-pdf-s').textContent=pdfModeText();
-  const sp=$('p-split').value;$('b-out-s').textContent={none:T('один PDF','one PDF'),n:T('по '+$('p-n').value+' стор.','every '+$('p-n').value+' pages'),each:T('кожна окремо','one per file'),src:T('за файлами','by source file'),mb:T('до '+$('p-smb').value+' МБ','up to '+$('p-smb').value+' MB')}[sp];
+  const sp=$('p-split').value;$('b-out-s').textContent={none:T('один PDF','one PDF'),n:T('по '+$('p-n').value+' стор.','every '+$('p-n').value+' pages'),each:T('кожна окремо','one per file'),src:T('за файлами','by source file'),qr:T('за аркушами QR','by QR sheets'),mb:T('до '+$('p-smb').value+' МБ','up to '+$('p-smb').value+' MB')}[sp];
   const ct=normTpl($('s-tpl').value.trim());
   document.querySelectorAll('[data-tpl]').forEach(b=>b.setAttribute('aria-pressed',String(normTpl(b.dataset.tpl)===ct)));
   const cm=+$('p-mb').value;

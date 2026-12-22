@@ -5,7 +5,7 @@ let pool=[],poolP=null,wkN=0;
 async function newWk(){
   /* Safari: коли сторінку відкрито з диска, потік не може прочитати жодного блоба, тож рахує сторінка */
   if(location.protocol==='file:'&&/Apple/.test(navigator.vendor))return null;
-  const w=await blobWorker(['const lang='+JSON.stringify(lang)+',T=(uk,en)=>lang==="en"?en:uk,lib=async()=>{};\n',await libText('utif'),'\n',$('wsrc').textContent]);
+  const w=await blobWorker(['const lang='+JSON.stringify(lang)+',T=(uk,en)=>lang==="en"?en:uk,lib=async()=>{};\n',await libText('utif'),'\n;',await libText('jsqr'),'\n;',$('wsrc').textContent]);
   if(!w)return null;
   const k={w,wait:new Map()};
   w.onmessage=e=>{const p=k.wait.get(e.data.n);if(!p)return;k.wait.delete(e.data.n);if(e.data.err!==undefined)p.no(new Error(e.data.err));else p.ok(e.data.r);};

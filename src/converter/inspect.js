@@ -78,3 +78,26 @@ function textTurn(cv){
   const o=[0,1,2,3].sort((a,z)=>vote[z]-vote[a]);
   return used>=20&&vote[o[0]]>0.4&&vote[o[0]]>vote[o[1]]*1.5?o[0]:null;
 }
+/* аркуш-розділювач: назва з QR, '' — без назви, null — звичайна сторінка */
+const SEP='SCSEP1\n';
+/* чи є ділянка, густа, як QR-код: у тексті темного менше третини */
+function maybeQr(cv){
+  const {g,w,h,t}=grayOf(cv,450),B=12;let n=0,all=0;
+  for(let y=0;y+B<=h;y+=B)for(let x=0;x+B<=w;x+=B){let d=0;for(let a=0;a<B;a++)for(let b=0;b<B;b++)if(g[(y+a)*w+x+b]<=t)d++;all++;if(d>B*B*0.33&&d<B*B*0.9)n++;}
+  return n>all*0.025;
+}
+function sheetName(cv){
+  const read=(d,w,h)=>jsQR(d,w,h,{inversionAttempts:'dontInvert'}),own=r=>{const t=new TextDecoder().decode(new Uint8Array(r.binaryData));return t.startsWith(SEP)?t.slice(SEP.length):null;};
+  /* звичайній сторінці досить однієї спроби, схожій на аркуш — усі */
+  const all=maybeQr(cv);
+  for(const max of all?[900,1500]:[900]){
+    const k=Math.min(1,max/Math.max(cv.width,cv.height)),w=Math.round(cv.width*k),h=Math.round(cv.height*k),[c,x]=canvas(w,h);
+    x.imageSmoothingQuality='high';x.drawImage(cv,0,0,w,h);const r=read(x.getImageData(0,0,w,h).data,w,h);c.width=0;
+    if(r)return own(r);
+    if(k===1)break;
+  }
+  if(!all)return null;
+  /* сірий або зашумлений скан: один поріг на всю сторінку */
+  const {g,w,h,t}=grayOf(cv,700),d=new Uint8ClampedArray(w*h*4);for(let i=0,p=0;i<g.length;i++,p+=4){d[p]=d[p+1]=d[p+2]=g[i]>t?255:0;d[p+3]=255;}
+  const r=read(d,w,h);return r?own(r):null;
+}
