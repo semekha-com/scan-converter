@@ -58,10 +58,18 @@ const dupKey=d=>d.v&&d.v.number?[partyKey(d.v),norm(d.v.type),norm(d.v.number),d
 function links(){const dup=new Map();for(const d of docs){const k=dupKey(d);if(k&&!dup.has(k))dup.set(k,d);}return{dup,fl:fields()};}
 const LN=['name','qty','unit','price','sum'];
 function lineIssues(d){
-  const o=[],r=d.lines||[];if(!r.length)return o;let all=0,okAll=true;
+  const o=[],r=d.lines||[],loc=d.model==='local';let all=0,okAll=true;
+  if(!r.length)return loc&&d.lines?[{i:-1,t:T('таблиця є, але її рядки не прочитано: додайте їх вручну','there is a table, but its rows were not read: add them by hand')}]:o;
+  const gap=[],loose=[],few=!r.some(l=>l.qty||l.price);
   r.forEach((l,i)=>{const q=num(l.qty),p=num(l.price),s=num(l.sum);if(isNaN(s))okAll=false;else all+=s;
+    if(few?isNaN(s):[q,p,s].some(isNaN)||!l.name)gap.push(i+1);else if(!few&&Math.abs(q*p-s)>.0101&&Math.abs(q*p-s)<=Math.max(.021,Math.abs(q)*.0051))loose.push(i+1);
     if(![q,p,s].some(isNaN)&&Math.abs(q*p-s)>Math.max(.021,Math.abs(q)*.0051))o.push({i,t:T('рядок '+(i+1)+': кількість × ціна не дорівнює сумі','row '+(i+1)+': quantity × price does not equal the sum')});});
   const n=num(d.v.net),t=num(d.v.total),near=x=>!isNaN(x)&&Math.abs(all-x)<=.011+.005*r.length;
+  /* без ШІ: кажемо про все, чого арифметика не підтвердила */
+  const rows=a=>T(a.length>1?'рядки ':'рядок ',a.length>1?'rows ':'row ')+a.slice(0,12).join(', ')+(a.length>12?'…':'');
+  if(loc&&gap.length)o.push({i:-1,t:rows(gap)+T(': прочитано не все',': not everything was read')});
+  if(loc&&loose.length)o.push({i:-1,t:rows(loose)+T(': кількість × ціна сходиться із сумою лише приблизно, звірте',': quantity × price matches the sum only roughly, please compare')});
+  if(loc&&isNaN(n)&&isNaN(t))o.push({i:-1,t:T('немає підсумку, з яким можна звірити рядки','there is no total to compare the rows with')});
   if(okAll&&!(isNaN(n)&&isNaN(t))&&!near(n)&&!near(t))o.push({i:-1,t:T('рядки разом дають ','the rows add up to ')+money(all)+T(', а в документі інша сума',', the document says otherwise')});
   return o;
 }
