@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- AI cabinet: table rows without AI (off by default, “Fields”). Reads name, quantity, unit, price and amount in the browser, with or without table lines, across pages, and acts with amounts only. Numbers that do not add up are read a second time cell by cell and are accepted only when quantity × price = amount; gaps, rough matches and a missing total are pointed out
+- AI cabinet: table lines are removed from the image before recognition, so numbers in tables are read far better; totals are found more often. The searchable PDF uses this too, the saved page itself is not changed
 - AI cabinet: journal of saves with undo. It lists what was saved, when, where and under which name, and goes to Excel. Undoing a save to a folder deletes only the files the cabinet wrote, and only if they are unchanged and the document is still in the cabinet; subfolders it created are removed when empty. Undoing a ZIP marks the documents as unsaved. The journal stays in the browser, last 200 saves
 - AI cabinet: a file that could not be written completely is removed from the folder
 - AI cabinet: files can be saved as PDF with searchable text (off by default). The browser recognises printed Ukrainian text and puts it invisibly over the scan; page images are not recompressed inside PDFs, and an ordinary JPEG is embedded as it is. Pages that already have text are skipped, signed and protected PDFs are left untouched and counted. The rotation set while checking is kept. Saving shows progress and can be stopped
@@ -9,7 +11,7 @@
 - The chosen item goes to the register, JSON and the BAS file (`rows[].item`); ScanConverterBAS accepts the code only together with the name
 - AI cabinet: “Document in BAS” now follows a type typed by hand
 - AI cabinet: a second click made quickly after the first could still be missed while the toolbar was being redrawn
-- AI cabinet: reading without AI. The browser recognises printed Ukrainian text (Tesseract) and finds the type, number, date, counterparty, tax code, amounts and contract by rules. No key, no price, no requests. Values are taken as certain only when something else confirms them (check digit, net + VAT = total); the rest wait for a person. Table rows, your own fields and handwriting are not read this way. The page grew from 1.1 to 5.3 MB
+- AI cabinet: reading without AI. The browser recognises printed Ukrainian text (Tesseract) and finds the type, number, date, counterparty, tax code, amounts and contract by rules. No key, no price, no requests. Values are taken as certain only when something else confirms them (check digit, net + VAT = total); the rest wait for a person. Your own fields and handwriting are not read this way. The page grew from 1.1 to 5.3 MB
 - AI cabinet: a document deleted while its pages were being prepared could leave its contents in the browser storage. Fixed; leftovers are removed at the next start
 - AI cabinet: files saved to a folder are checked for size after writing
 

@@ -14,16 +14,32 @@ async function ocrOpen(){
   try{await k.send('open',{wasm,data,dpi:OCR_DPI},[wasm,data]);}catch(e){w.terminate();throw new Fail(T('не вдалося запустити розпізнавання','could not start the recognition'),true);}
   return k;
 }
-async function ocr(cv,sig){
+/* потік, який вільний або звільниться раніше за інші */
+async function ocrDo(sig,fn){
   let s=ocrPool.reduce((a,b)=>!a||b.busy<a.busy?b:a,null);
   if(!s||s.busy&&ocrPool.length<OCR_MAX){s={busy:0,p:ocrOpen()};s.p.then(k=>{s.k=k;},()=>{ocrPool=ocrPool.filter(x=>x!==s);});ocrPool.push(s);}
   s.busy++;
-  try{
-    const k=await s.p;if(sig&&sig.aborted)throw new DOMException('','AbortError');
-    const w=cv.width,h=cv.height,d=cv.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data,g=new Uint8Array(w*h);
-    for(let i=0,p=0;i<g.length;i++,p+=4)g[i]=(d[p]*77+d[p+1]*150+d[p+2]*29)>>8;
-    cv.width=0;return tsvLines(await k.send('read',{g:g.buffer,w,h},[g.buffer]),w,h);
-  }finally{s.busy--;}
+  try{const k=await s.p;if(sig&&sig.aborted)throw new DOMException('','AbortError');return await fn(k);}finally{s.busy--;}
+}
+/* keep — лишити зображення, щоб окремі клітинки можна було прочитати ще раз */
+const ocr=(cv,sig,keep)=>ocrDo(sig,async k=>{
+  const w=cv.width,h=cv.height,d=cv.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data,g=new Uint8Array(w*h);
+  for(let i=0,p=0;i<g.length;i++,p+=4)g[i]=(d[p]*77+d[p+1]*150+d[p+2]*29)>>8;
+  cv.width=0;const copy=keep?g.slice():null,r=await k.send('read',{g:g.buffer,w,h,dpi:OCR_DPI},[g.buffer]),L=tsvLines(r.tsv,w,h);
+  L.grid={h:r.grid.h.map(([y,a,b])=>[y/h,a/w,b/w]),v:r.grid.v.map(([x,a,b])=>[x/w,a/h,b/h])};if(copy)L.im={g:copy,w,h};return L;
+});
+/* рядки таблиці з однієї сторінки; числа, що не сходяться, читаємо вдруге поклітинно */
+async function pageRows(L,prev,sig){
+  const t=tablePage(L,prev),im=L.im;if(!t)return null;
+  const bad=t.rows.filter(r=>!rowSolve(r).ok),todo=bad.flatMap(r=>['q','p','s'].map(k=>({r,k,b:r.box(k)})).filter(x=>x.b));
+  const text=t.rows.flatMap(r=>['name','unit'].map(k=>({r,k,b:r.box(k)})).filter(x=>x.b&&(x.k==='name'?!r.name:!r.name&&!r.unit)));
+  if((todo.length||text.length)&&im){
+    const px=([a,b,c,d])=>{const x=Math.round(a*im.w)+4,y=Math.max(0,Math.round(b*im.h)+3);return[x,y,Math.max(8,Math.min(im.w,Math.round(c*im.w)-4)-x),Math.max(8,Math.min(im.h,Math.round(d*im.h)-3)-y)];};
+    let out;try{out=await ocrDo(sig,k=>k.send('cells',{g:im.g.buffer,w:im.w,h:im.h,dpi:OCR_DPI,boxes:todo.map(x=>px(x.b)),words:text.map(x=>px(x.b))},[im.g.buffer]));}catch(e){if(e.name==='AbortError'||sig.aborted||e.all)throw e;return t;} /* лишається перше прочитання */
+    todo.forEach((x,i)=>{for(const t of new Set(out.r[i]))if(t)x.r.t[x.k].push(t);});
+    text.forEach((x,i)=>{x.r[x.k]=out.words[i].replace(/^[\s|_.,-]+|[\s|_]+$/g,'');});
+  }
+  return t;
 }
 function ocrFree(){const m=T('читання зупинено','reading stopped');ocrPool.forEach(s=>s.p.then(k=>k.stop(m),()=>{}));ocrPool=[];}
 /* TSV → рядки: {t, words:[{t,b:[x1,y1,x2,y2] у частках сторінки}]} */
@@ -39,13 +55,16 @@ function boxOf(line,v){
   return[Math.min(...L.map(w=>w.b[0])),Math.min(...L.map(w=>w.b[1])),Math.max(...L.map(w=>w.b[2])),Math.max(...L.map(w=>w.b[3]))];
 }
 async function readLocal(d,sig){
-  const s=await makeSrc(await fileOf(d)),lines=[];
+  const s=await makeSrc(await fileOf(d)),lines=[];let rows=null,tab=null,seen=false;
   try{
     if(!s.n)throw new Error(T('у файлі немає сторінок','the file has no pages'));
     d.n=s.n;const idx=pageIdx(s.n);
     for(let k=0;k<idx.length;k++){
       if(sig.aborted)throw new DOMException('','AbortError');await tick();
-      for(const l of await ocr(await pageCv(s,idx[k],d,OCR_DPI),sig))lines.push({...l,img:k});
+      const L=await ocr(await pageCv(s,idx[k],d,OCR_DPI),sig,set.lines);for(const l of L)lines.push({...l,img:k});
+      /* таблиця може тривати на наступних сторінках, доки не з'явиться підсумок */
+      if(set.lines&&!(tab&&tab.ended)){const t=await pageRows(L,tab&&tab.roles,sig);if(t){tab=t;seen=true;const r=t.rows.map(rowOut).filter(l=>LN.some(k=>l[k]));if(r.length)rows=[...(rows||[]),...r].slice(0,500);}}
+      L.im=null;
     }
   }finally{freeSrc(s);}
   if(sig.aborted)throw new DOMException('','AbortError');
@@ -53,7 +72,7 @@ async function readLocal(d,sig){
   /* контрагента з довідника впізнаємо за кодом із правильною контрольною цифрою */
   if(r.code&&r.code.sure&&r.party&&parties.some(p=>p.code===r.code.v))r.party.sure=true;
   for(const f of fields()){const x=r[f.id];v[f.id]=x?x.v:'';sure[f.id]=!!x&&x.sure;ai[f.id]={sure:sure[f.id],img:x?lines[x.i].img:-1,box:x?boxOf(lines[x.i],x.v):null};}
-  return{v,ai,sure,lines:null,usd:0};
+  return{v,ai,sure,lines:rows||(seen?[]:null),usd:0};
 }
 /* типи з налаштувань і слова, за якими їх видно в українському документі */
 function typeList(){
