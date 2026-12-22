@@ -1,7 +1,15 @@
 # Changelog
 
 ## Unreleased
-- AI cabinet, a separate trial page `ai.html`: reads document details with the user's own Anthropic key, checks them, names and sorts the files. Document list with filters and totals, work kept between visits, pack splitting, table rows, counterparties with rules, accuracy report with model comparison, export to Excel, CSV and JSON, exchange file for BAS Accounting 2.1 and BAS KUP 2.5 with a processing that creates unposted documents (`bas/`, not yet run in a real BAS). The converter itself is unchanged and still has no network access
+- AI cabinet, a separate trial page `ai.html`: reads document details with the user's own Anthropic key, checks them, names and sorts the files. Document list with filters and totals, work kept between visits, pack splitting, table rows, counterparties with rules, accuracy report with model comparison, export to Excel, CSV and JSON, exchange file for BAS Accounting 2.1 and BAS KUP 2.5 with a processing that creates unposted documents (`bas/`, not yet run in a real BAS). The converter itself still has no network access
+
+## 1.6 — 2026-12-22
+- Pages are processed in background threads (up to 4), so the page stays responsive on long jobs; processing goes on in a hidden tab. Where a browser does not allow threads (Safari with the file opened from disk) the page does the work itself, as before
+- Page check: after every run the number of pages made is compared with the number in the source files; a created PDF is opened again and its pages are counted; files written into folders are checked by size
+- One damaged page no longer stops the rest of the file: the other pages are made, the failed ones are listed, and the next folder search retries them. A page whose data is cut off is reported instead of coming out blank
+- Folder mode: two files that would get the same page name are reported instead of one overwriting the other; the Excel report has a “Created” column
+- Fixed: large solid black areas (codes, logos) no longer turn hollow when a clean page is saved as black and white
+- Source split into modules (`src/converter/`, `src/shared/`); the build checks their syntax
 
 ## 1.5 — 2026-12-21
 - Network access is blocked by the page itself (Content-Security-Policy); libraries are only the embedded ones, the CDN fallback for very old browsers is gone

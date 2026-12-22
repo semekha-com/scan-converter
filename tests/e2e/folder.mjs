@@ -8,13 +8,13 @@ import { chromium } from 'playwright';
 import { PDFDocument } from 'pdf-lib/dist/pdf-lib.esm.js';
 import { IN, BROWSERS, ok, serve, watch } from './common.mjs';
 
-const INIT = () => {
+export const INIT = () => {
   const st = window.setTimeout;
   window.setTimeout = (f, d, ...a) => st(f, d >= 60000 ? d / 600 : d, ...a);
   window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('scans', { create: true });
 };
 // put files into the test folder: [[path, base64 | 'jpg-stub']]
-const put = (page, files) => page.evaluate(async (files) => {
+export const put = (page, files) => page.evaluate(async (files) => {
   const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('scans', { create: true });
   for (const [path, b64] of files) {
     const parts = path.split('/'); let d = root;
@@ -24,7 +24,7 @@ const put = (page, files) => page.evaluate(async (files) => {
     await new Promise((r) => setTimeout(r, 30)); // distinct modification times
   }
 }, files);
-const list = (page) => page.evaluate(async () => {
+export const list = (page) => page.evaluate(async () => {
   const out = [];
   async function walk(d, rel) { for await (const [n, h] of d.entries()) h.kind === 'file' ? out.push(rel + n) : await walk(h, rel + n + '/'); }
   await walk(await (await navigator.storage.getDirectory()).getDirectoryHandle('scans', { create: true }), '');
@@ -36,7 +36,7 @@ const readB64 = (page, path) => page.evaluate(async (path) => {
   const b = new Uint8Array(await (await (await d.getFileHandle(parts.at(-1))).getFile()).arrayBuffer());
   let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s);
 }, path);
-const idle = (page) => page.waitForFunction(() => document.getElementById('stop').hidden && document.getElementById('msg').textContent && !/…$/.test(document.getElementById('msg').textContent), null, { timeout: 90000 });
+export const idle = (page) => page.waitForFunction(() => document.getElementById('stop').hidden && document.getElementById('msg').textContent && !/…$/.test(document.getElementById('msg').textContent), null, { timeout: 90000 });
 
 export async function run() {
   if (!BROWSERS.includes('chromium')) return;
