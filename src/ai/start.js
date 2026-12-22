@@ -31,6 +31,9 @@ const ACT={
   fclr:()=>{flt={...flt,q:'',type:'',from:'',to:'',page:0};$('work').innerHTML='';drawDocs();$('fq').focus();},
   pgPrev:()=>{flt.page--;drawDocs();},pgNext:()=>{flt.page++;drawDocs();},
   padd:()=>{const p={id:uid(),name:T('Новий контрагент','New counterparty'),code:'',cat:'',check:false,alias:[]};parties.push(p);saveParty(p);pq='';drawTb();drawParties();const e=document.querySelector('[data-p="'+p.id+'"]');if(e){e.focus();e.select();}},
+  iadd:()=>{const x={id:uid(),name:T('Новий товар','New item'),code:'',unit:''};items.push(x);itemsChanged();putAll('items',[x]);iq='';$('iq').value='';drawTb();drawItems();const e=document.querySelector('[data-i="'+x.id+'"]');if(e){e.focus();e.select();}},
+  iimp:()=>$('ifile').click(),
+  iclr:async()=>{if(!await box('<h2 id="askT">'+T('Очистити номенклатуру?','Clear all items?')+'</h2><p>'+T('Зникнуть товари: '+items.length+' і запам’ятані назви постачальників: '+ties.size+'. Документи лишаться.','Items: '+items.length+' and remembered suppliers’ names: '+ties.size+' will be removed. Documents stay.')+'</p>',T('Очистити','Clear'),T('Скасувати','Cancel'),true))return;const t=[...ties.keys()];ties.clear();delAll('ties',t);dropItems(items);iq='';draw();},
   compare:()=>{const m=cmpM;return run(docs.filter(d=>d.ok&&d.v&&!d.runs[m]).slice(0,200),m,true);},
   setup,setupIn:()=>$('cfg').click(),
   cadd:()=>{const n=Math.max(0,...set.custom.map(c=>+c.id.slice(1)),...docs.flatMap(d=>Object.keys(d.v||{}).filter(k=>/^x\d+$/.test(k)).map(k=>+k.slice(1))))+1;set.custom.push({id:'x'+n,name:'',hint:''});saveSet();draw();const e=document.querySelectorAll('[data-cn]');e[e.length-1].focus();},
@@ -41,7 +44,7 @@ const ACT={
 const fail=x=>{note={bad:true,t:T('Не вдалося: ','Failed: ')+x.message};drawNote();};
 document.addEventListener('click',async e=>{
   for(const m of document.querySelectorAll('details.menu[open]'))if(!m.contains(e.target)||e.target.closest('[data-act]'))m.open=false;
-  const b=e.target.closest('[data-act],[data-view],[data-doc],[data-pg],[data-cd],[data-lang],[data-st],[data-sort],[data-sel],[data-cut],[data-skip],[data-ldel],[data-pdel],[data-pf],[data-row]');if(!b||b.disabled)return;const s=b.dataset;
+  const b=e.target.closest('[data-act],[data-view],[data-doc],[data-pg],[data-cd],[data-lang],[data-st],[data-sort],[data-sel],[data-cut],[data-skip],[data-ldel],[data-pdel],[data-idel],[data-tdel],[data-ly],[data-pf],[data-row]');if(!b||b.disabled)return;const s=b.dataset;
   if(s.view){view(s.view);const n=$('nav').querySelector('[aria-current]');if(n)n.focus();}
   else if(s.lang)setLang(s.lang);
   else if(s.sel){
@@ -55,6 +58,9 @@ document.addEventListener('click',async e=>{
   else if(s.pg){shown=+s.pg;active='';drawScan();}
   else if(s.cut||s.skip){if(pack.busy||running)return;const x=pack.pages[+(s.cut||s.skip)];if(s.cut)x.cut=!x.cut;else x.skip=!x.skip;drawTb();drawPack();}
   else if(s.ldel){cur.lines.splice(+s.ldel,1);touched(cur);drawLines();}
+  else if(s.ly)pickItem(+s.ly,s.id);
+  else if(s.idel){const x=items.find(y=>y.id===s.idel);if(x&&await box('<h2 id="askT">'+T('Прибрати товар?','Remove the item?')+'</h2><p>'+esc(x.name)+'. '+T('Назви постачальників для нього теж забудуться.','Its suppliers’ names are forgotten too.')+'</p>',T('Прибрати','Remove'),T('Скасувати','Cancel'),true)){dropItems([x]);drawTb();drawItems();}}
+  else if(s.tdel){ties.delete(s.tdel);delAll('ties',[s.tdel]);drawItems();$('iq').focus();}
   else if(s.pdel){const p=parties.find(x=>x.id===s.pdel);if(p&&await box('<h2 id="askT">'+T('Прибрати з довідника?','Remove from the list?')+'</h2><p>'+esc(p.name)+'. '+T('Документи лишаться.','The documents stay.')+'</p>',T('Прибрати','Remove'),T('Скасувати','Cancel'),true)){dropParty(p);drawParties();}}
   else if(s.pf){const p=parties.find(x=>x.id===s.pf);flt={...FLT0,st:'all',q:p.name};view('docs');}
   else if(s.cd){set.custom.splice(+s.cd,1);saveSet();draw();}
@@ -66,8 +72,9 @@ document.addEventListener('input',e=>{
   const t=e.target,s=t.dataset;
   if(s.f&&cur&&cur.v){cur.v[s.f]=t.value.trim();cur.edited.add(s.f);touched(cur);drawInfo();}
   else if(t.id==='cat'&&cur){cur.cat=t.value.trim();cur.out=0;saveDoc(cur);drawInfo();}
-  else if(s.l!==undefined&&cur){cur.lines[+s.l][s.k]=t.value.trim();touched(cur);drawInfo();}
+  else if(s.l!==undefined&&cur){const l=cur.lines[+s.l];l[s.k]=t.value.trim();if(s.k==='name')delete l.item;touched(cur);drawInfo();if(s.k==='name'||s.k==='unit')later(()=>drawItemCells());}
   else if(t.id==='fq'){flt.q=t.value;flt.page=0;later(()=>{if(curView==='docs')drawDocs();});}
+  else if(t.id==='iq'){iq=t.value;later(drawItems);}
   else if(t.id==='pq'){pq=t.value;later(drawParties);}
   else if(t.id==='every'){pack.every=Math.max(1,Math.min(50,Math.floor(+t.value)||1));}
   else if(s.cn!==undefined){set.custom[+s.cn].name=t.value.replace(/[{}]/g,'');saveSet();}
@@ -84,6 +91,10 @@ document.addEventListener('change',async e=>{
     if(s.pk==='code')v=v.replace(/\D/g,'');if(s.pk==='name'&&!v)v=p.name;
     const twin=s.pk==='code'&&v&&parties.find(x=>x!==p&&x.code===v);if(twin){note={bad:true,t:T('Такий код уже має ','This code already belongs to ')+twin.name+'.'};drawNote();t.value=p.code;return;}
     p[s.pk]=v;if(s.pk==='name'){const a=alias(v);if(a&&!p.alias.includes(a)&&!parties.some(x=>x!==p&&x.alias.includes(a)))p.alias.push(a);}t.value=v;saveParty(p);}
+  else if(s.li!==undefined&&cur)pickItem(+s.li,t.value);
+  else if(s.ik){const x=items.find(y=>y.id===s.i);if(!x)return;let v=t.value.trim();if(s.ik==='name'&&!inorm(v))v=x.name;
+    const twin=s.ik==='code'&&v&&items.find(y=>y!==x&&y.code===v);if(twin){note={bad:true,t:T('Такий код уже має ','This code already belongs to ')+twin.name+'.'};drawNote();t.value=x.code;return;}
+    x[s.ik]=v;t.value=v;itemsChanged();putAll('items',[x]);}
   else if(s.bas!==undefined&&t.tagName==='SELECT'){set.bas={...set.bas,[s.bas]:t.value};saveSet();}
   else if(t.id==='basK'&&cur){cur.bas=t.value;writeDoc(cur);}
   else if(s.pc){const p=parties.find(x=>x.id===s.pc);p.check=t.checked;saveParty(p);}
@@ -96,6 +107,7 @@ document.addEventListener('change',async e=>{
   else if(t.id==='keep'){keep=t.checked;saveKey();}
 });
 for(const id of ['files','folder'])$(id).onchange=()=>{const f=[...$(id).files];$(id).value='';addFiles(f);};
+$('ifile').onchange=async()=>{const f=$('ifile').files[0];$('ifile').value='';if(!f)return;try{await importItems(f);}catch(x){fail(x);}};
 $('cfg').onchange=async()=>{const f=$('cfg').files[0];$('cfg').value='';if(!f)return;try{await loadSetup(f);draw();}catch(x){fail(x);}};
 document.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('over');if($('drop'))$('drop').classList.add('over');});
 const unover=()=>{document.body.classList.remove('over');if($('drop'))$('drop').classList.remove('over');};

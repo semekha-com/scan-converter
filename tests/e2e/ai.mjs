@@ -31,7 +31,7 @@ async function local(bn, br, BASE) {
   { const s = await page.textContent('#form'); t('number and counterparty wait for a person', /Номер[^]*непевно/i.test(s) && /Контрагент[^]*(непевно|новий контрагент)/i.test(s), s); }
   // a document deleted while it is being read leaves nothing behind
   await page.click('[data-view=docs]'); await page.setInputFiles('#files', { ...files[0], name: 'gone.png' }); await page.locator('[data-doc]', { hasText: 'gone.png' }).first().click(); await page.click('[data-act=del]'); await page.click('#askY'); await page.waitForTimeout(1500);
-  const left = await page.evaluate(() => new Promise((r) => { const q = indexedDB.open('sc_ai', 1); q.onsuccess = () => { const x = q.result.transaction(['docs', 'files']), n = {}; for (const s of ['docs', 'files']) x.objectStore(s).count().onsuccess = (e) => { n[s] = e.target.result; }; x.oncomplete = () => { q.result.close(); r(n); }; }; }));
+  const left = await page.evaluate(() => new Promise((r) => { const q = indexedDB.open('sc_ai'); q.onsuccess = () => { const x = q.result.transaction(['docs', 'files']), n = {}; for (const s of ['docs', 'files']) x.objectStore(s).count().onsuccess = (e) => { n[s] = e.target.result; }; x.oncomplete = () => { q.result.close(); r(n); }; }; }));
   t('a deleted document leaves nothing in the browser', left.docs === 2 && left.files === 2, JSON.stringify(left));
   t('no requests at all', w.ext.length === 0, w.ext.join(' ')); t('no JS errors', w.errs.length === 0, w.errs.join(' | '));
   await ctx.close(); await shot.context().close();
@@ -210,9 +210,12 @@ export async function run() {
     await open('pack_стор4-5'); const [dp] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=orig]')]);
     t('pack: a part is a real two-page PDF', (await PDFDocument.load(readFileSync(await dp.path()))).getPageCount() === 2);
     // the toolbar is redrawn while files are being counted: a button held down at that moment must still work
-    const many = Array.from({ length: 250 }, (_, i) => ({ name: `many${i}.pdf`, mimeType: 'application/pdf', buffer: readFileSync(packFile) }));
-    await page.click('[data-act=list]'); await page.setInputFiles('#files', many); await page.waitForFunction(() => /252/.test(document.getElementById('tabs').textContent)); await open('pack_стор4-5');
+    const many = Array.from({ length: 500 }, (_, i) => ({ name: `many${i}.pdf`, mimeType: 'application/pdf', buffer: readFileSync(packFile) }));
+    await page.click('[data-act=list]'); await page.setInputFiles('#files', many); await page.waitForFunction(() => /502/.test(document.getElementById('tabs').textContent)); await open('pack_стор4-5');
     await page.evaluate(() => { window.redraws = 0; new MutationObserver(() => { window.redraws++; }).observe(document.getElementById('tb'), { childList: true }); });
+    // a second press right after a release, before the page has had time to handle the first one
+    const quick = await page.evaluate(async () => { const ev = (n) => document.body.dispatchEvent(new PointerEvent(n, { bubbles: true })); ev('pointerdown'); ev('pointerup'); ev('pointerdown'); await new Promise((r) => setTimeout(r, 30)); const a = window.redraws; await new Promise((r) => setTimeout(r, 400)); const b = window.redraws; ev('pointerup'); await new Promise((r) => setTimeout(r, 300)); return [a, b, window.redraws]; });
+    t('a quick second press is not lost either', quick[0] === quick[1] && quick[2] > quick[1], quick.join(' → '));
     const redraws = () => page.evaluate(() => window.redraws), hold = await page.evaluate(() => { const r = document.querySelector('[data-act=orig]').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }); await page.mouse.move(hold.x + hold.width / 2, hold.y + hold.height / 2);
     await page.mouse.down(); const r0 = await redraws(); await page.waitForTimeout(400); const r1 = await redraws();
     const held = page.waitForEvent('download', { timeout: 5000 }).catch(() => null); await page.mouse.up(); const file = await held; await page.waitForTimeout(400); const r2 = await redraws();

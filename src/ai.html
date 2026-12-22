@@ -55,6 +55,7 @@
 <input type="file" id="files" accept=".pdf,.tif,.tiff,.jpg,.jpeg,.png,.webp,.bmp,.gif,application/pdf,image/*" multiple hidden>
 <input type="file" id="folder" webkitdirectory multiple hidden>
 <input type="file" id="cfg" accept=".json,application/json" hidden>
+<input type="file" id="ifile" accept=".xlsx,.csv,.txt" hidden>
 <dialog id="ask" aria-labelledby="askT"></dialog>
 
 <script type="application/json" id="libs">{}</script>
@@ -78,6 +79,7 @@ const direct=('showDirectoryPicker' in window)&&window.self===window.top;
 /*@file ai/core.js*/
 /*@file ai/store.js*/
 /*@file ai/docs.js*/
+/*@file ai/items.js*/
 /*@file ai/api.js*/
 /*@file ai/rules.js*/
 /*@file ai/local.js*/

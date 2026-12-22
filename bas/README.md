@@ -35,7 +35,7 @@
 | Контрагент | за кодом ЄДРПОУ, потім ІПН; якщо коду на скані немає, за точною назвою. Код є, а в базі його немає: збіг лише за назвою не приймається |
 | Новий контрагент | тільки з увімкненим прапорцем і лише коли на скані є код |
 | Договір | за номером зі скану; без номера береться єдиний договір потрібного виду; інакше поле порожнє |
-| Номенклатура | та, яку вже обирали в документах цього контрагента для такої самої назви; потім точна назва в довіднику; інакше поле порожнє. Нова не створюється |
+| Номенклатура | та, яку обрали в кабінеті: за кодом разом із назвою, потім за точною назвою; далі та, яку вже обирали в документах цього контрагента для такої самої назви; потім точна назва в довіднику; інакше поле порожнє. Нова не створюється |
 | Рахунки обліку, склад, податкове призначення | з останнього проведеного документа цього контрагента; якщо його немає, поля порожні |
 | Одиниця | базова або інша одиниця номенклатури з її коефіцієнтом |
 | ПДВ | ставка 20, 14, 7 % або без ПДВ, якщо вона одна на весь документ; інакше ставку вказує бухгалтер |
@@ -78,7 +78,8 @@ JSON у кодуванні UTF-8. Числа записані числами, д
   "party": {"name": "ТОВ «Приклад»", "short": "Приклад", "code": "14360570"},
   "contract": "", "currency": "UAH", "category": "",
   "total": 1200, "vat": 200, "vat_included": false, "sums_match": true,
-  "rows": [{"name": "Папір А4", "unit": "пач", "qty": 2, "price": 500, "sum": 1000, "rate": "20", "vat": 200}]
+  "rows": [{"name": "Папір А4", "unit": "пач", "qty": 2, "price": 500, "sum": 1000, "rate": "20", "vat": 200,
+            "item": {"name": "Папір офісний А4", "code": "00-00000012"}}]
  }]
 }
 ```
@@ -87,6 +88,7 @@ JSON у кодуванні UTF-8. Числа записані числами, д
 - `table`: `goods` або `services`; якщо знайдена номенклатура є послугою, рядок потрапить у послуги.
 - `rate`: `"20"`, `"14"`, `"7"`, `"none"` (без ПДВ) або `null` (невідомо).
 - `vat_included`: чи входить ПДВ у суми рядків. Копійки округлення ПДВ враховано в останньому рядку.
+- `item`: ваша номенклатура, обрана в кабінеті, або `null`. Поле необов'язкове; `code` може бути порожнім. Якщо код у базі належить товару з іншою назвою, він не приймається.
 - `sums_match`: `false`, якщо рядки разом не дорівнюють сумі документа.
 - Рядки таблиці не читалися: у `rows` один рядок без назви на всю суму.
 
@@ -98,4 +100,4 @@ JSON у кодуванні UTF-8. Числа записані числами, д
 
 ## English summary
 
-An external data processor for BAS Accounting 2.1 and BAS KUP 2.5 (Ukraine) that creates **unposted** documents from the JSON file saved by the AI cabinet. Build the `.epf` with the platform's Designer using the command above. Counterparties are matched by tax code, then by exact name; items, ledger accounts and warehouse come from earlier documents of the same counterparty; anything uncertain is left empty and listed for the accountant. The code passes a syntax analyser and tests on a stand-in database, but has **not been built or run in a real BAS yet**: try it on a copy of the database first.
+An external data processor for BAS Accounting 2.1 and BAS KUP 2.5 (Ukraine) that creates **unposted** documents from the JSON file saved by the AI cabinet. Build the `.epf` with the platform's Designer using the command above. Counterparties are matched by tax code, then by exact name; the item chosen in the cabinet comes first; otherwise items, ledger accounts and warehouse come from earlier documents of the same counterparty; anything uncertain is left empty and listed for the accountant. The code passes a syntax analyser and tests on a stand-in database, but has **not been built or run in a real BAS yet**: try it on a copy of the database first.

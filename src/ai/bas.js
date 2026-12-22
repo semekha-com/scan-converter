@@ -27,7 +27,7 @@ function basSums(d){
   let total=n(v.total),net=n(v.net),vat=n(v.vat);
   if(vat===null&&net!==null&&total!==null)vat=r2(total-net);
   if(total===null&&net!==null)total=r2(net+(vat||0));
-  const src=(d.lines||[]).map(l=>{const q=n(l.qty),p=n(l.price),s=n(l.sum);return{name:l.name||'',unit:l.unit||'',qty:q,price:p,sum:s!==null?s:q!==null&&p!==null?r2(q*p):null};}).filter(l=>l.sum!==null&&(l.name||l.sum));
+  const M=itemsOf(d),src=(d.lines||[]).map((l,i)=>{const it=M[i].it;const q=n(l.qty),p=n(l.price),s=n(l.sum);return{name:l.name||'',unit:l.unit||'',qty:q,price:p,sum:s!==null?s:q!==null&&p!==null?r2(q*p):null,item:it?{name:it.name,code:it.code}:null};}).filter(l=>l.sum!==null&&(l.name||l.sum));
   const base=total===null?null:r2(total-(vat||0)),e=.02+.005*src.length;
   /* ставку визначаємо лише коли вона одна на весь документ; 0 у документі — і «0%», і «без ПДВ», тож не вгадуємо */
   let rate=null;
@@ -36,7 +36,7 @@ function basSums(d){
   const all=r2(src.reduce((s,l)=>s+l.sum,0));let inc=false;
   if(!src.length){
     if(total===null)return{rows:[],rate,inc,total,vat,ok:false};
-    src.push({name:'',unit:'',qty:1,price:total,sum:total});inc=!!vat;
+    src.push({name:'',unit:'',qty:1,price:total,sum:total,item:null});inc=!!vat;
   }else if(vat&&total!==null)inc=near(all,total,e)&&!near(all,base,e);
   const sum=r2(src.reduce((s,l)=>s+l.sum,0)),ok=total===null||near(sum,inc||!vat?total:base,e);
   const k=rate===null||rate==='none'?0:+rate;let left=vat||0;
@@ -71,5 +71,5 @@ function vBas(){
     '</tbody></table></div><p class="hint">'+T('Для окремого документа можна обрати інше на екрані перевірки.','You can choose another one for a single document on the checking screen.')+'</p></div>'+
     '<div class="card"><h2>'+T('Як це працює','How it works')+'</h2><ol><li>'+T('У «Документах» натисніть «Вивантажити», потім «1С / BAS». Збережеться файл.','In “Documents” press “Export”, then “1C / BAS”. A file is saved.')+'</li><li>'+T('У BAS відкрийте обробку ScanConverterBAS і оберіть цей файл.','In BAS open the ScanConverterBAS processing and choose the file.')+'</li><li>'+T('Перевірте контрагентів і натисніть «Створити документи».','Check the counterparties and press “Create documents”.')+'</li></ol><p>'+T('Документи записуються без проведення. Проводить бухгалтер.','Documents are written unposted. The accountant posts them.')+'</p><p>'+T('У справжній BAS обробку ще не запускали. Почніть із копії бази.','The processing has not been run in a real BAS yet. Start with a copy of the database.')+'</p></div>'+
     '<div class="card"><h2>'+T('Щоб документи були повними','To get complete documents')+'</h2><p>'+(own?T('Код вашої фірми вказано: обробка знайде організацію сама.','Your company code is set: the processing finds the organization itself.'):T('Вкажіть код вашої фірми в «Полях», інакше організацію доведеться обрати в обробці.','Give your company code in “Fields”, otherwise the organization is chosen in the processing.'))+'</p><p>'+
-    (set.lines?T('Рядки таблиці читаються.','Table rows are read.'):T('Рядки таблиці не читаються: документ матиме один рядок на всю суму. Увімкніть їх у «Полях».','Table rows are not read: the document gets one row for the whole amount. Turn them on in “Fields”.'))+'</p></div></div>';
+    (set.lines?T('Рядки таблиці читаються.','Table rows are read.'):T('Рядки таблиці не читаються: документ матиме один рядок на всю суму. Увімкніть їх у «Полях».','Table rows are not read: the document gets one row for the whole amount. Turn them on in “Fields”.'))+'</p><p>'+(items.length?T('Номенклатура: '+items.length+'. Обраний у рядку товар передається в BAS з кодом.','Items: '+items.length+'. The item chosen in a row goes to BAS with its code.'):T('Завантажте список у «Номенклатурі», щоб обирати свої товари тут, а не в BAS.','Load your list in “Items” to choose your items here instead of in BAS.'))+'</p></div></div>';
 }
