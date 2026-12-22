@@ -30,7 +30,7 @@ const F={
 const MONEY=['net','vat','total'];
 const TYPES={uk:'Рахунок, Акт, Видаткова накладна, Податкова накладна, ТТН, Договір, Додаткова угода, Довіреність, Чек, Інше',en:'Invoice, Act, Delivery note, Tax invoice, Waybill, Contract, Amendment, Power of attorney, Receipt, Other'};
 const NAME={uk:'{контрагент}_{тип}_{номер}_{дата}',en:'{party}_{type}_{number}_{date}'},DIR={uk:'{контрагент}/{рік}',en:'{party}/{year}'};
-const defs=()=>({model:'claude-opus-5-6',effort:'medium',pages:'ends',deskew:true,own:'',types:TYPES[lang],on:Object.keys(F).filter(k=>!['contract','currency'].includes(k)),req:['type','number','date','party'],custom:[],name:NAME[lang],dir:DIR[lang],limit:2,lines:false,bas:{},store:true,days:0,cols:['type','number','date','party','total','note']});
+const defs=()=>({model:'claude-opus-5-6',effort:'medium',pages:'ends',deskew:true,own:'',types:TYPES[lang],on:Object.keys(F).filter(k=>!['contract','currency'].includes(k)),req:['type','number','date','party'],custom:[],name:NAME[lang],dir:DIR[lang],limit:2,lines:false,txt:false,bas:{},store:true,days:0,cols:['type','number','date','party','total','note']});
 /* беремо лише відомі параметри правильного типу */
 function mergeSet(v){
   const o=defs();if(!v||typeof v!=='object')return o;

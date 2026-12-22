@@ -126,7 +126,7 @@ function fill(t,d){
   return /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(r)?'_'+r:r;
 }
 const extOf=n=>(/\.[^.]+$/.exec(n)||[''])[0].toLowerCase();
-const outName=d=>(fill(set.name,d)||clean(stem(d.name)))+extOf(d.name);
+const outName=d=>(fill(set.name,d)||clean(stem(d.name)))+(set.txt?'.pdf':extOf(d.name));
 const outDir=d=>set.dir.split(/[\\/]/).map(p=>fill(p,d)).filter(Boolean).join('/');
 const TOK2={uk:['рік','місяць','файл','категорія'],en:['year','month','file','category']};
 const badTokens=t=>[...t.matchAll(/\{([^{}]+)\}/g)].map(m=>m[1].trim().toLowerCase()).filter(n=>![...TOK2.uk,...TOK2.en].includes(n)&&!Object.values(F).some(f=>f.tok.includes(n))&&!set.custom.some(c=>c.name.trim().toLowerCase()===n));
